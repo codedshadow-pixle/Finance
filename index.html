@@ -98,29 +98,22 @@ th{color:var(--muted)}
 }
 </style>
 </head>
-
 <body>
-
-<!-- LOGIN / REGISTER -->
 
 <div class="auth" id="authScreen">
  <div class="auth-box">
   <div class="logo"><span class="logo-icon">M</span>MoneyTrack</div>
-
   <h1 id="authTitle">Welcome Back</h1>
   <p class="muted" id="authDescription">Sign in to manage your money.</p>
-
   <form id="authForm">
    <div class="field hidden" id="nameField">
     <label>Username / Full Name</label>
     <input id="name" placeholder="Enter your name" autocomplete="name">
    </div>
-
    <div class="field">
     <label>Email Address</label>
     <input id="email" type="email" required autocomplete="email">
    </div>
-
    <div class="field">
     <label>Password</label>
     <div class="password-row">
@@ -128,14 +121,11 @@ th{color:var(--muted)}
      <button type="button" class="secondary" id="togglePassword">Show</button>
     </div>
    </div>
-
    <button class="primary" style="width:100%" id="authButton">Sign In</button>
   </form>
-
   <div style="text-align:right;margin-top:12px" id="forgotArea">
    <button class="link" id="forgotButton" type="button">Forgot Password?</button>
   </div>
-
   <p style="text-align:center;margin-top:20px">
    <span id="switchText">New user?</span>
    <button class="link" id="switchButton" type="button">Create Account</button>
@@ -143,42 +133,34 @@ th{color:var(--muted)}
  </div>
 </div>
 
-<!-- PASSWORD RESET -->
-
 <div class="auth hidden" id="resetScreen">
  <div class="auth-box">
   <div class="logo"><span class="logo-icon">M</span>MoneyTrack</div>
   <h1>Reset Password</h1>
   <p class="muted">Create a new password for your account.</p>
-
   <form id="resetForm">
    <div class="field">
     <label>New Password</label>
     <div class="password-row">
-     <input id="newPassword" type="password" minlength="8" required autocomplete="new-password">
+     <input id="newPassword" type="password" minlength="8" required>
      <button type="button" class="secondary" onclick="toggleField('newPassword',this)">Show</button>
     </div>
    </div>
-
    <div class="field">
     <label>Confirm New Password</label>
     <div class="password-row">
-     <input id="confirmPassword" type="password" minlength="8" required autocomplete="new-password">
+     <input id="confirmPassword" type="password" minlength="8" required>
      <button type="button" class="secondary" onclick="toggleField('confirmPassword',this)">Show</button>
     </div>
    </div>
-
    <button class="primary" style="width:100%" id="resetButton">Update Password</button>
   </form>
  </div>
 </div>
 
-<!-- APPLICATION -->
-
 <div id="app" class="hidden">
  <aside class="sidebar">
   <div class="logo"><span class="logo-icon">M</span>MoneyTrack</div>
-
   <nav class="nav">
    <button class="active" data-page="dashboard">▦ Overview</button>
    <button data-page="savings">◈ Savings</button>
@@ -186,19 +168,16 @@ th{color:var(--muted)}
    <button data-page="payments">↗ EMI Payments</button>
    <button data-page="transactions">⇄ Transactions</button>
   </nav>
-
   <div style="position:absolute;bottom:20px;color:#8992a5;font-size:12px">
    MoneyTrack Finance Manager
   </div>
  </aside>
-
  <main class="main">
   <header class="header">
    <div>
     <h1 id="pageTitle">Overview</h1>
     <p class="muted">Manage your financial records.</p>
    </div>
-
    <div class="actions">
     <button class="profile-button" id="profileButton">
      <span class="avatar" id="headerAvatar">U</span>
@@ -211,7 +190,6 @@ th{color:var(--muted)}
     <button class="secondary" id="logout">Logout</button>
    </div>
   </header>
-
   <div id="content"></div>
  </main>
 </div>
@@ -220,133 +198,71 @@ th{color:var(--muted)}
 <div id="toastRoot"></div>
 
 <script>
+const SUPABASE_URL="https://gmfqvexdnjcjumtmkahr.supabase.co";
+const SUPABASE_KEY="sb_publishable_E5MnVTcbTbXxNjN2ezNDdA_SolrrY5g";
 
-/* =====================================
-   SUPABASE CONFIGURATION
-===================================== */
-
-const SUPABASE_URL = "https://gmfqvexdnjcjumtmkahr.supabase.co";
-const SUPABASE_KEY = "sb_publishable_E5MnVTcbTbXxNjN2ezNDdA_SolrrY5g";
-
-let db=null;
-let currentUser=null;
-let isRegister=false;
-let currentPage="dashboard";
-let savings=[];
-let loans=[];
-let payments=[];
-let recoveryMode=false;
+let db=null,currentUser=null,isRegister=false,currentPage="dashboard";
+let savings=[],loans=[],payments=[],recoveryMode=false;
 
 const $=id=>document.getElementById(id);
-
-const money=n=>new Intl.NumberFormat("en-IN",{
- style:"currency",
- currency:"INR",
- maximumFractionDigits:2
-}).format(Number(n)||0);
-
-const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-}[c]));
+const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(n)||0);
+const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function today(){
  const d=new Date();
- return [
-  d.getFullYear(),
-  String(d.getMonth()+1).padStart(2,"0"),
-  String(d.getDate()).padStart(2,"0")
- ].join("-");
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 }
-
 function notify(message){
  $("toastRoot").innerHTML=`<div class="toast">${escapeHTML(message)}</div>`;
- setTimeout(()=>{$("toastRoot").innerHTML="";},3500);
+ setTimeout(()=>$("toastRoot").innerHTML="",3500);
 }
-
 function toggleField(id,button){
- const input=$(id);
- const visible=input.type==="password";
+ const input=$(id),visible=input.type==="password";
  input.type=visible?"text":"password";
  button.textContent=visible?"Hide":"Show";
 }
-
 function displayName(){
- return currentUser?.user_metadata?.full_name ||
-        currentUser?.user_metadata?.name ||
-        currentUser?.email?.split("@")[0] ||
-        "User";
+ return currentUser?.user_metadata?.full_name||currentUser?.user_metadata?.name||currentUser?.email?.split("@")[0]||"User";
 }
-
 function updateProfileDisplay(){
  if(!currentUser)return;
-
  const name=displayName();
- const initial=name.trim().charAt(0).toUpperCase()||"U";
-
  $("headerUsername").textContent=name;
  $("userEmail").textContent=currentUser.email||"";
- $("headerAvatar").textContent=initial;
+ $("headerAvatar").textContent=name.trim().charAt(0).toUpperCase()||"U";
 }
 
-/* =====================================
-   AUTHENTICATION
-===================================== */
-
+/* AUTH */
 $("togglePassword").onclick=()=>{
- const p=$("password");
- const visible=p.type==="password";
+ const p=$("password"),visible=p.type==="password";
  p.type=visible?"text":"password";
  $("togglePassword").textContent=visible?"Hide":"Show";
 };
-
 $("switchButton").onclick=()=>{
  isRegister=!isRegister;
-
  $("authTitle").textContent=isRegister?"Create Account":"Welcome Back";
- $("authDescription").textContent=isRegister
-  ?"Create your personal MoneyTrack account."
-  :"Sign in to manage your money.";
-
+ $("authDescription").textContent=isRegister?"Create your personal MoneyTrack account.":"Sign in to manage your money.";
  $("nameField").classList.toggle("hidden",!isRegister);
  $("forgotArea").classList.toggle("hidden",isRegister);
-
  $("authButton").textContent=isRegister?"Create Account":"Sign In";
  $("switchText").textContent=isRegister?"Already registered?":"New user?";
  $("switchButton").textContent=isRegister?"Sign In":"Create Account";
  $("password").autocomplete=isRegister?"new-password":"current-password";
  $("password").value="";
 };
-
 $("authForm").onsubmit=async e=>{
  e.preventDefault();
-
  if(!db)return notify("Supabase connection unavailable.");
-
  const button=$("authButton");
- button.disabled=true;
- button.textContent="Please wait...";
-
+ button.disabled=true;button.textContent="Please wait...";
  try{
-  const email=$("email").value.trim();
-  const password=$("password").value;
-
+  const email=$("email").value.trim(),password=$("password").value;
   let result;
-
   if(isRegister){
    const fullName=$("name").value.trim();
-
    if(!fullName)throw new Error("Please enter your username.");
-
-   result=await db.auth.signUp({
-    email,
-    password,
-    options:{
-     data:{full_name:fullName}
-    }
-   });
-
+   result=await db.auth.signUp({email,password,options:{data:{full_name:fullName}}});
    if(result.error)throw result.error;
-
    if(!result.data.session){
     notify("Registration successful. Check your email to confirm your account.");
     return;
@@ -355,428 +271,227 @@ $("authForm").onsubmit=async e=>{
    result=await db.auth.signInWithPassword({email,password});
    if(result.error)throw result.error;
   }
-
   currentUser=result.data.user;
   openApplication();
-
- }catch(error){
-  notify(error.message||"Authentication failed.");
- }finally{
-  button.disabled=false;
-  button.textContent=isRegister?"Create Account":"Sign In";
- }
+ }catch(error){notify(error.message||"Authentication failed.");}
+ finally{button.disabled=false;button.textContent=isRegister?"Create Account":"Sign In";}
 };
 
-/* =====================================
-   FORGOT PASSWORD
-===================================== */
-
+/* PASSWORD RESET */
 $("forgotButton").onclick=async()=>{
  if(!db)return notify("Supabase connection unavailable.");
-
  const email=$("email").value.trim();
-
- if(!email){
-  $("email").focus();
-  return notify("Enter your registered email address first.");
- }
-
+ if(!email){$("email").focus();return notify("Enter your registered email address first.");}
  const button=$("forgotButton");
- button.disabled=true;
- button.textContent="Sending...";
-
+ button.disabled=true;button.textContent="Sending...";
  try{
-  const redirectTo=window.location.origin+window.location.pathname;
-
-  const {error}=await db.auth.resetPasswordForEmail(email,{
-   redirectTo
-  });
-
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
   if(error)throw error;
-
   notify("Password reset link sent. Check your email inbox.");
- }catch(error){
-  notify(error.message||"Unable to send reset email.");
- }finally{
-  button.disabled=false;
-  button.textContent="Forgot Password?";
- }
+ }catch(error){notify(error.message||"Unable to send reset email.");}
+ finally{button.disabled=false;button.textContent="Forgot Password?";}
 };
-
-/* =====================================
-   PASSWORD UPDATE
-===================================== */
-
 $("resetForm").onsubmit=async e=>{
  e.preventDefault();
-
- const password=$("newPassword").value;
- const confirm=$("confirmPassword").value;
-
- if(password.length<8)
-  return notify("Password must contain at least 8 characters.");
-
- if(password!==confirm)
-  return notify("Passwords do not match.");
-
+ const password=$("newPassword").value,confirm=$("confirmPassword").value;
+ if(password.length<8)return notify("Password must contain at least 8 characters.");
+ if(password!==confirm)return notify("Passwords do not match.");
  const button=$("resetButton");
- button.disabled=true;
- button.textContent="Updating...";
-
+ button.disabled=true;button.textContent="Updating...";
  try{
-  const {data,error}=await db.auth.updateUser({
-   password
-  });
-
+  const {data,error}=await db.auth.updateUser({password});
   if(error)throw error;
-
-  recoveryMode=false;
-  currentUser=data.user;
-
+  recoveryMode=false;currentUser=data.user;
   $("resetScreen").classList.add("hidden");
   $("authScreen").classList.remove("hidden");
-
   $("resetForm").reset();
-
   notify("Password updated successfully. You can now sign in.");
-
   await db.auth.signOut();
-
- }catch(error){
-  notify(error.message||"Password update failed.");
- }finally{
-  button.disabled=false;
-  button.textContent="Update Password";
- }
+ }catch(error){notify(error.message||"Password update failed.");}
+ finally{button.disabled=false;button.textContent="Update Password";}
 };
 
-/* =====================================
-   PROFILE SETTINGS
-===================================== */
-
+/* PROFILE */
 function profileModal(){
  if(!currentUser)return;
-
  const name=displayName();
-
  openModal("Profile Settings",`
   <form id="profileForm">
    <div style="text-align:center;margin:15px 0">
-    <div class="avatar" style="width:65px;height:65px;margin:auto;font-size:25px">
-     ${escapeHTML(name.charAt(0).toUpperCase())}
-    </div>
+    <div class="avatar" style="width:65px;height:65px;margin:auto;font-size:25px">${escapeHTML(name.charAt(0).toUpperCase())}</div>
     <h3>${escapeHTML(name)}</h3>
     <p class="muted">${escapeHTML(currentUser.email)}</p>
    </div>
-
-   <div class="field">
-    <label>Username / Full Name</label>
-    <input name="full_name" value="${escapeHTML(name)}" required maxlength="60">
-   </div>
-
-   <div class="field">
-    <label>Registered Email</label>
-    <input value="${escapeHTML(currentUser.email||"")}" disabled>
-    <small class="muted">Email is managed by your authentication account.</small>
-   </div>
-
+   <div class="field"><label>Username / Full Name</label><input name="full_name" value="${escapeHTML(name)}" required maxlength="60"></div>
+   <div class="field"><label>Registered Email</label><input value="${escapeHTML(currentUser.email||"")}" disabled></div>
    <button class="primary" style="width:100%">Save Profile</button>
-  </form>
- `);
-
+  </form>`);
  $("profileForm").onsubmit=async e=>{
   e.preventDefault();
-
-  const form=e.target;
-  const button=form.querySelector("button");
+  const form=e.target,button=form.querySelector("button");
   const fullName=new FormData(form).get("full_name").trim();
-
   if(!fullName)return notify("Enter a username.");
-
-  button.disabled=true;
-  button.textContent="Saving...";
-
+  button.disabled=true;button.textContent="Saving...";
   try{
-   const {data,error}=await db.auth.updateUser({
-    data:{full_name:fullName}
-   });
-
+   const {data,error}=await db.auth.updateUser({data:{full_name:fullName}});
    if(error)throw error;
-
-   currentUser=data.user;
-   updateProfileDisplay();
-   closeModal();
-   notify("Profile updated successfully.");
-
-  }catch(error){
-   notify(error.message||"Profile update failed.");
-  }finally{
-   button.disabled=false;
-   button.textContent="Save Profile";
-  }
+   currentUser=data.user;updateProfileDisplay();closeModal();notify("Profile updated successfully.");
+  }catch(error){notify(error.message||"Profile update failed.");}
+  finally{button.disabled=false;button.textContent="Save Profile";}
  };
-};
-
+}
 $("profileButton").onclick=profileModal;
 
-/* =====================================
-   LOGOUT
-===================================== */
-
+/* LOGOUT */
 $("logout").onclick=async()=>{
  if(!db)return;
-
  const {error}=await db.auth.signOut();
-
  if(error)return notify(error.message);
-
- currentUser=null;
- savings=[];
- loans=[];
- payments=[];
+ currentUser=null;savings=[];loans=[];payments=[];
 };
 
-/* =====================================
-   APPLICATION
-===================================== */
-
+/* APPLICATION */
 function openApplication(){
  if(!currentUser||recoveryMode)return;
-
  $("authScreen").classList.add("hidden");
  $("resetScreen").classList.add("hidden");
  $("app").classList.remove("hidden");
-
  updateProfileDisplay();
  loadData();
 }
 
-/* =====================================
-   DATABASE LOADING
-===================================== */
-
+/* DATABASE */
 async function loadData(){
  if(!db||!currentUser)return;
-
- $("content").innerHTML=
-  `<div class="panel empty">Loading your financial records...</div>`;
-
+ $("content").innerHTML=`<div class="panel empty">Loading your financial records...</div>`;
  try{
   const userId=currentUser.id;
-
   const [s,l,p]=await Promise.all([
-   db.from("savings_transactions")
-    .select("*")
-    .eq("user_id",userId)
-    .order("transaction_date",{ascending:false}),
-
-   db.from("loans")
-    .select("*")
-    .eq("user_id",userId)
-    .order("id",{ascending:false}),
-
-   db.from("emi_payments")
-    .select("*")
-    .eq("user_id",userId)
-    .order("payment_date",{ascending:false})
+   db.from("savings_transactions").select("*").eq("user_id",userId).order("transaction_date",{ascending:false}),
+   db.from("loans").select("*").eq("user_id",userId).order("id",{ascending:false}),
+   db.from("emi_payments").select("*").eq("user_id",userId).order("payment_date",{ascending:false})
   ]);
-
   if(s.error)throw s.error;
   if(l.error)throw l.error;
   if(p.error)throw p.error;
-
-  savings=s.data||[];
-  loans=l.data||[];
-  payments=p.data||[];
-
+  savings=s.data||[];loans=l.data||[];payments=p.data||[];
   render();
-
  }catch(error){
   console.error(error);
-  $("content").innerHTML=
-   `<div class="panel empty">Unable to load records. Please refresh and try again.</div>`;
+  $("content").innerHTML=`<div class="panel empty">Unable to load records. Please refresh and try again.</div>`;
   notify(error.message||"Database loading failed.");
  }
 }
 
-/* =====================================
-   FINANCIAL CALCULATIONS
-===================================== */
+/* FREQUENCY HELPERS */
+function frequency(loan){
+ return loan.emi_frequency==="weekly"?"weekly":"monthly";
+}
+function frequencyLabel(loan){
+ return frequency(loan)==="weekly"?"Weekly":"Monthly";
+}
 
+/* CALCULATIONS */
 function savingsBalance(){
- return savings.reduce((total,x)=>
-  total+(x.type==="deposit"?Number(x.amount):-Number(x.amount)),0);
+ return savings.reduce((t,x)=>t+(x.type==="deposit"?Number(x.amount):-Number(x.amount)),0);
 }
-
 function loanPaid(id){
- return payments
-  .filter(p=>String(p.loan_id)===String(id))
-  .reduce((total,p)=>total+Number(p.amount),0);
+ return payments.filter(p=>String(p.loan_id)===String(id)).reduce((t,p)=>t+Number(p.amount),0);
 }
-
 function paidInstallments(id){
- return new Set(
-  payments
-   .filter(p=>String(p.loan_id)===String(id))
-   .map(p=>Number(p.installment_number))
- ).size;
+ return new Set(payments.filter(p=>String(p.loan_id)===String(id)).map(p=>Number(p.installment_number))).size;
 }
-
 function remainingAmount(loan){
  return Math.max(0,Number(loan.total_payable)-loanPaid(loan.id));
 }
-
 function remainingInstallments(loan){
  return Math.max(0,Number(loan.total_installments)-paidInstallments(loan.id));
 }
-
 function totalEMIPaid(){
- return payments.reduce((total,p)=>total+Number(p.amount),0);
+ return payments.reduce((t,p)=>t+Number(p.amount),0);
 }
-
 function totalRemaining(){
- return loans
-  .filter(l=>l.status!=="closed")
-  .reduce((total,l)=>total+remainingAmount(l),0);
+ return loans.filter(l=>l.status!=="closed").reduce((t,l)=>t+remainingAmount(l),0);
 }
-
 function monthlyStats(){
  const result=[];
-
  for(let i=5;i>=0;i--){
-  const d=new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth()-i);
-
+  const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);
   const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
-
-  const income=savings
-   .filter(x=>x.type==="deposit"&&String(x.transaction_date).startsWith(key))
-   .reduce((t,x)=>t+Number(x.amount),0);
-
-  const expenses=savings
-   .filter(x=>x.type==="withdrawal"&&String(x.transaction_date).startsWith(key))
-   .reduce((t,x)=>t+Number(x.amount),0)
-   +payments
-   .filter(x=>String(x.payment_date).startsWith(key))
-   .reduce((t,x)=>t+Number(x.amount),0);
-
-  result.push({
-   label:d.toLocaleDateString("en-IN",{month:"short"}),
-   income,expenses
-  });
+  const income=savings.filter(x=>x.type==="deposit"&&String(x.transaction_date).startsWith(key)).reduce((t,x)=>t+Number(x.amount),0);
+  const expenses=savings.filter(x=>x.type==="withdrawal"&&String(x.transaction_date).startsWith(key)).reduce((t,x)=>t+Number(x.amount),0)
+   +payments.filter(x=>String(x.payment_date).startsWith(key)).reduce((t,x)=>t+Number(x.amount),0);
+  result.push({label:d.toLocaleDateString("en-IN",{month:"short"}),income,expenses});
  }
-
  return result;
 }
 
-/* =====================================
-   NAVIGATION
-===================================== */
-
+/* NAVIGATION */
 document.querySelectorAll("[data-page]").forEach(button=>{
  button.onclick=()=>{
   currentPage=button.dataset.page;
-
-  document.querySelectorAll("[data-page]").forEach(b=>
-   b.classList.remove("active")
-  );
-
-  button.classList.add("active");
-  render();
+  document.querySelectorAll("[data-page]").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");render();
  };
 });
 
-/* =====================================
-   DASHBOARD
-===================================== */
-
+/* STAT CARD */
 function stat(title,value,description,icon){
- return `
- <div class="card">
-  <div class="card-icon">${icon}</div>
-  <small>${title}</small>
-  <h2>${value}</h2>
-  <small>${description}</small>
- </div>`;
+ return `<div class="card"><div class="card-icon">${icon}</div><small>${title}</small><h2>${value}</h2><small>${description}</small></div>`;
 }
 
+/* DASHBOARD */
 function dashboard(){
- const remainingEMIs=loans.reduce(
-  (total,l)=>total+(l.status==="closed"?0:remainingInstallments(l)),0
- );
-
+ const remainingEMIs=loans.reduce((t,l)=>t+(l.status==="closed"?0:remainingInstallments(l)),0);
+ const weeklyCount=loans.filter(l=>frequency(l)==="weekly"&&l.status!=="closed").length;
+ const monthlyCount=loans.filter(l=>frequency(l)==="monthly"&&l.status!=="closed").length;
  const months=monthlyStats();
- const maxValue=Math.max(
-  1,...months.flatMap(m=>[m.income,m.expenses])
- );
-
+ const maxValue=Math.max(1,...months.flatMap(m=>[m.income,m.expenses]));
  return `
  <div style="margin-bottom:22px">
   <h2 style="margin:0 0 5px">Welcome, ${escapeHTML(displayName())}!</h2>
   <p class="muted" style="margin:0">Here's your financial overview.</p>
  </div>
-
  <div class="cards">
   ${stat("Total Savings",money(savingsBalance()),"Your recorded savings","₹")}
   ${stat("Outstanding Loans",money(totalRemaining()),"Remaining loan amount","↗")}
   ${stat("Total EMI Paid",money(totalEMIPaid()),"Payments recorded","✓")}
   ${stat("EMI Remaining",remainingEMIs,"Installments remaining","▤")}
  </div>
-
+ <div class="cards" style="margin-top:15px">
+  ${stat("Weekly Loans",weeklyCount,"Active weekly loans","W")}
+  ${stat("Monthly Loans",monthlyCount,"Active monthly loans","M")}
+ </div>
  <div class="panel">
   <div class="panel-head">
-   <div>
-    <h3>Monthly Financial Overview</h3>
-    <small class="muted">Last 6 months · Based on recorded transactions</small>
-   </div>
-   <div class="legend">
-    <span><i class="dot" style="background:var(--green)"></i>Income</span>
-    <span><i class="dot" style="background:var(--red)"></i>Expenses</span>
-   </div>
+   <div><h3>Monthly Financial Overview</h3><small class="muted">Last 6 months · Recorded transactions</small></div>
+   <div class="legend"><span><i class="dot" style="background:var(--green)"></i>Income</span><span><i class="dot" style="background:var(--red)"></i>Expenses</span></div>
   </div>
-
   <div class="chart">
    ${months.map(m=>`
     <div class="chart-column">
      <div class="chart-bars">
-      <div class="chart-bar income"
-       style="height:${m.income/maxValue*100}%"
-       title="Income: ${money(m.income)}"></div>
-      <div class="chart-bar expense"
-       style="height:${m.expenses/maxValue*100}%"
-       title="Expenses: ${money(m.expenses)}"></div>
-     </div>
-     <small>${m.label}</small>
-    </div>
-   `).join("")}
+      <div class="chart-bar income" style="height:${m.income/maxValue*100}%" title="Income: ${money(m.income)}"></div>
+      <div class="chart-bar expense" style="height:${m.expenses/maxValue*100}%" title="Expenses: ${money(m.expenses)}"></div>
+     </div><small>${m.label}</small>
+    </div>`).join("")}
   </div>
  </div>
-
  <div class="panel">
-  <div class="panel-head">
-   <h3>My Loans Overview</h3>
-   <button class="primary" onclick="loanModal()">+ Add Loan</button>
-  </div>
-
+  <div class="panel-head"><h3>My Loans Overview</h3><button class="primary" onclick="loanModal()">+ Add Loan</button></div>
   ${loans.length?loans.map(l=>{
-   const paid=loanPaid(l.id);
-   const total=Number(l.total_payable);
+   const paid=loanPaid(l.id),total=Number(l.total_payable);
    const progress=total>0?Math.min(100,paid/total*100):0;
-
-   return `
-   <div style="padding:15px 0;border-bottom:1px solid #eee">
+   return `<div style="padding:15px 0;border-bottom:1px solid #eee">
     <b>${escapeHTML(l.provider)}</b>
+    <span class="badge">${frequencyLabel(l)}</span>
     <span style="float:right">${money(remainingAmount(l))} remaining</span>
-    <p class="muted">
-     ${paidInstallments(l.id)} / ${Number(l.total_installments)} EMIs paid
-    </p>
+    <p class="muted">${paidInstallments(l.id)} / ${Number(l.total_installments)} ${frequencyLabel(l)} installments paid</p>
     <div class="progress"><span style="width:${progress}%"></span></div>
     <small class="muted">${progress.toFixed(1)}% completed</small>
    </div>`;
   }).join(""):`<div class="empty">No loans added yet.</div>`}
  </div>
-
  <div class="panel">
   <h3>Quick Actions</h3>
   <div class="actions" style="margin-top:15px">
@@ -788,157 +503,78 @@ function dashboard(){
  </div>`;
 }
 
-/* =====================================
-   SAVINGS PAGE
-===================================== */
-
+/* SAVINGS */
 function savingsPage(){
- return `
- <div class="panel">
-  <div class="panel-head">
-   <h3>My Savings</h3>
-   <button class="primary" onclick="savingModal()">+ Add Transaction</button>
-  </div>
-
-  <h2>${money(savingsBalance())}</h2>
-  <p class="muted">Current recorded savings balance</p>
-
-  <div class="table-wrap">
-   <table>
-    <tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th></tr>
-    ${savings.map(x=>`
-     <tr>
-      <td>${escapeHTML(x.transaction_date)}</td>
-      <td>${escapeHTML(x.description||"-")}</td>
-      <td>${escapeHTML(x.type)}</td>
-      <td>${money(x.amount)}</td>
-     </tr>
-    `).join("")||`<tr><td colspan="4" class="empty">No savings records.</td></tr>`}
-   </table>
-  </div>
+ return `<div class="panel">
+  <div class="panel-head"><h3>My Savings</h3><button class="primary" onclick="savingModal()">+ Add Transaction</button></div>
+  <h2>${money(savingsBalance())}</h2><p class="muted">Current recorded savings balance</p>
+  <div class="table-wrap"><table>
+   <tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th></tr>
+   ${savings.map(x=>`<tr><td>${escapeHTML(x.transaction_date)}</td><td>${escapeHTML(x.description||"-")}</td><td>${escapeHTML(x.type)}</td><td>${money(x.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">No savings records.</td></tr>`}
+  </table></div>
  </div>`;
 }
 
-/* =====================================
-   LOANS PAGE
-===================================== */
-
+/* LOANS */
 function loansPage(){
- return `
- <div class="panel">
-  <div class="panel-head">
-   <h3>My Loans</h3>
-   <button class="primary" onclick="loanModal()">+ Add Loan</button>
-  </div>
-
-  <div class="table-wrap">
-   <table>
-    <tr>
-     <th>Provider</th><th>Loan Amount</th><th>Monthly EMI</th>
-     <th>EMI Paid</th><th>Remaining</th><th>EMIs Left</th>
-    </tr>
-
-    ${loans.map(l=>`
-     <tr>
-      <td>${escapeHTML(l.provider)}</td>
-      <td>${money(l.principal_amount)}</td>
-      <td>${money(l.emi_amount)}</td>
-      <td>${money(loanPaid(l.id))}</td>
-      <td>${money(remainingAmount(l))}</td>
-      <td>${remainingInstallments(l)}</td>
-     </tr>
-    `).join("")||`<tr><td colspan="6" class="empty">No loans available.</td></tr>`}
-   </table>
-  </div>
+ return `<div class="panel">
+  <div class="panel-head"><h3>My Loans</h3><button class="primary" onclick="loanModal()">+ Add Loan</button></div>
+  <div class="table-wrap"><table>
+   <tr><th>Provider</th><th>Loan Amount</th><th>EMI Amount</th><th>Frequency</th><th>EMI Paid</th><th>Remaining</th><th>Installments Left</th></tr>
+   ${loans.map(l=>`<tr>
+    <td>${escapeHTML(l.provider)}</td>
+    <td>${money(l.principal_amount)}</td>
+    <td>${money(l.emi_amount)}</td>
+    <td><span class="badge">${frequencyLabel(l)}</span></td>
+    <td>${money(loanPaid(l.id))}</td>
+    <td>${money(remainingAmount(l))}</td>
+    <td>${remainingInstallments(l)}</td>
+   </tr>`).join("")||`<tr><td colspan="7" class="empty">No loans available.</td></tr>`}
+  </table></div>
  </div>`;
 }
 
-/* =====================================
-   EMI PAYMENTS PAGE
-===================================== */
-
+/* EMI PAYMENTS */
 function paymentsPage(){
- return `
- <div class="panel">
+ const hasAvailable=loans.some(l=>l.status!=="closed"&&remainingAmount(l)>0&&remainingInstallments(l)>0);
+ return `<div class="panel">
   <div class="panel-head">
    <h3>EMI Payment History</h3>
-   <button class="primary" onclick="paymentModal()" ${loans.some(l=>l.status!=="closed")?"":"disabled"}>
-    + Record EMI
-   </button>
+   <button class="primary" onclick="paymentModal()" ${hasAvailable?"":"disabled"}>+ Record EMI</button>
   </div>
-
-  <h2>${money(totalEMIPaid())}</h2>
-  <p class="muted">Total EMI paid</p>
-
-  <div class="table-wrap">
-   <table>
-    <tr>
-     <th>Payment Date</th><th>Provider</th>
-     <th>Installment</th><th>Amount</th><th>Note</th>
-    </tr>
-
-    ${payments.map(p=>{
-     const loan=loans.find(l=>String(l.id)===String(p.loan_id));
-
-     return `
-      <tr>
-       <td>${escapeHTML(p.payment_date)}</td>
-       <td>${escapeHTML(loan?.provider||"Loan")}</td>
-       <td>${escapeHTML(p.installment_number)}</td>
-       <td>${money(p.amount)}</td>
-       <td>${escapeHTML(p.note||"-")}</td>
-      </tr>`;
-    }).join("")||`<tr><td colspan="5" class="empty">No payments recorded.</td></tr>`}
-   </table>
-  </div>
+  <h2>${money(totalEMIPaid())}</h2><p class="muted">Total EMI paid</p>
+  <div class="table-wrap"><table>
+   <tr><th>Payment Date</th><th>Provider</th><th>Frequency</th><th>Installment</th><th>Amount</th><th>Note</th></tr>
+   ${payments.map(p=>{
+    const loan=loans.find(l=>String(l.id)===String(p.loan_id));
+    return `<tr>
+     <td>${escapeHTML(p.payment_date)}</td>
+     <td>${escapeHTML(loan?.provider||"Loan")}</td>
+     <td>${loan?frequencyLabel(loan):"—"}</td>
+     <td>${escapeHTML(p.installment_number)}</td>
+     <td>${money(p.amount)}</td>
+     <td>${escapeHTML(p.note||"-")}</td>
+    </tr>`;
+   }).join("")||`<tr><td colspan="6" class="empty">No payments recorded.</td></tr>`}
+  </table></div>
  </div>`;
 }
 
-/* =====================================
-   TRANSACTIONS PAGE
-===================================== */
-
+/* TRANSACTIONS */
 function transactionsPage(){
  const records=[
-  ...savings.map(x=>({
-   date:x.transaction_date,
-   type:x.type,
-   description:x.description,
-   amount:x.amount
-  })),
-  ...payments.map(x=>({
-   date:x.payment_date,
-   type:"EMI Payment",
-   description:x.note,
-   amount:x.amount
-  }))
+  ...savings.map(x=>({date:x.transaction_date,type:x.type,description:x.description,amount:x.amount})),
+  ...payments.map(x=>({date:x.payment_date,type:"EMI Payment",description:x.note,amount:x.amount}))
  ].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-
- return `
- <div class="panel">
-  <h3>All Transactions</h3>
-
-  <div class="table-wrap">
-   <table>
-    <tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr>
-
-    ${records.map(x=>`
-     <tr>
-      <td>${escapeHTML(x.date)}</td>
-      <td>${escapeHTML(x.type)}</td>
-      <td>${escapeHTML(x.description||"-")}</td>
-      <td>${money(x.amount)}</td>
-     </tr>
-    `).join("")||`<tr><td colspan="4" class="empty">No transactions found.</td></tr>`}
-   </table>
-  </div>
+ return `<div class="panel"><h3>All Transactions</h3>
+  <div class="table-wrap"><table>
+   <tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr>
+   ${records.map(x=>`<tr><td>${escapeHTML(x.date)}</td><td>${escapeHTML(x.type)}</td><td>${escapeHTML(x.description||"-")}</td><td>${money(x.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">No transactions found.</td></tr>`}
+  </table></div>
  </div>`;
 }
 
-/* =====================================
-   RENDER PAGES
-===================================== */
-
+/* RENDER */
 function render(){
  const pages={
   dashboard:["Overview",dashboard],
@@ -947,299 +583,146 @@ function render(){
   payments:["EMI Payments",paymentsPage],
   transactions:["Transactions",transactionsPage]
  };
-
  const selected=pages[currentPage]||pages.dashboard;
  $("pageTitle").textContent=selected[0];
  $("content").innerHTML=selected[1]();
 }
 
-/* =====================================
-   MODAL SYSTEM
-===================================== */
-
+/* MODALS */
 function openModal(title,html){
- $("modalRoot").innerHTML=`
- <div class="modal-bg" id="modalBg">
-  <div class="modal">
-   <h2>${escapeHTML(title)}</h2>
-   ${html}
-   <button type="button" class="secondary" onclick="closeModal()">Cancel</button>
-  </div>
- </div>`;
+ $("modalRoot").innerHTML=`<div class="modal-bg" id="modalBg"><div class="modal">
+  <h2>${escapeHTML(title)}</h2>${html}
+  <button type="button" class="secondary" onclick="closeModal()">Cancel</button>
+ </div></div>`;
 }
+function closeModal(){$("modalRoot").innerHTML="";}
 
-function closeModal(){
- $("modalRoot").innerHTML="";
-}
-
-/* =====================================
-   SAVINGS FORM
-===================================== */
-
+/* SAVINGS FORM */
 function savingModal(){
  openModal("Add Savings Transaction",`
  <form id="recordForm">
-  <div class="field">
-   <label>Transaction Type</label>
-   <select name="type">
-    <option value="deposit">Deposit</option>
-    <option value="withdrawal">Withdrawal</option>
-   </select>
-  </div>
-
-  <div class="field">
-   <label>Amount (₹)</label>
-   <input name="amount" type="number" min=".01" step=".01" required>
-  </div>
-
-  <div class="field">
-   <label>Date</label>
-   <input name="transaction_date" type="date" value="${today()}" required>
-  </div>
-
-  <div class="field">
-   <label>Description</label>
-   <input name="description" placeholder="Monthly savings">
-  </div>
-
+  <div class="field"><label>Transaction Type</label><select name="type"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></div>
+  <div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" required></div>
+  <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${today()}" required></div>
+  <div class="field"><label>Description</label><input name="description" placeholder="Monthly savings"></div>
   <button class="primary">Save Transaction</button>
  </form>`);
-
  $("recordForm").onsubmit=async e=>{
   e.preventDefault();
-
-  const d=Object.fromEntries(new FormData(e.target));
-  d.amount=Number(d.amount);
-
-  if(!Number.isFinite(d.amount)||d.amount<=0)
-   return notify("Enter a valid amount.");
-
-  if(d.type==="withdrawal"&&d.amount>savingsBalance())
-   return notify("Insufficient recorded savings.");
-
+  const d=Object.fromEntries(new FormData(e.target));d.amount=Number(d.amount);
+  if(!Number.isFinite(d.amount)||d.amount<=0)return notify("Enter a valid amount.");
+  if(d.type==="withdrawal"&&d.amount>savingsBalance())return notify("Insufficient recorded savings.");
   await insert("savings_transactions",d);
  };
 }
 
-/* =====================================
-   LOAN FORM
-===================================== */
-
+/* LOAN FORM WITH WEEKLY + MONTHLY */
 function loanModal(){
  openModal("Add New Loan",`
  <form id="recordForm">
+  <div class="field"><label>Loan Provider</label><input name="provider" required placeholder="Bank / Lender"></div>
+  <div class="field"><label>Loan Name</label><input name="loan_name" placeholder="Personal Loan"></div>
+  <div class="field"><label>Principal Loan Amount (₹)</label><input name="principal_amount" type="number" min=".01" step=".01" required></div>
+  <div class="field"><label>Total Amount Payable (₹)</label><input name="total_payable" type="number" min=".01" step=".01" required></div>
   <div class="field">
-   <label>Loan Provider</label>
-   <input name="provider" required placeholder="Bank / Lender">
+   <label>EMI Frequency</label>
+   <select name="emi_frequency" id="emiFrequency">
+    <option value="monthly">Monthly</option>
+    <option value="weekly">Weekly</option>
+   </select>
   </div>
-
-  <div class="field">
-   <label>Loan Name</label>
-   <input name="loan_name" placeholder="Personal Loan">
-  </div>
-
-  <div class="field">
-   <label>Principal Loan Amount (₹)</label>
-   <input name="principal_amount" type="number" min=".01" step=".01" required>
-  </div>
-
-  <div class="field">
-   <label>Total Amount Payable (₹)</label>
-   <input name="total_payable" type="number" min=".01" step=".01" required>
-  </div>
-
-  <div class="field">
-   <label>Monthly EMI (₹)</label>
-   <input name="emi_amount" type="number" min=".01" step=".01" required>
-  </div>
-
-  <div class="field">
-   <label>Total EMI Installments</label>
-   <input name="total_installments" type="number" min="1" step="1" required>
-  </div>
-
-  <div class="field">
-   <label>Annual Interest Rate (%)</label>
-   <input name="annual_interest_rate" type="number" min="0" step=".01" value="0">
-  </div>
-
-  <div class="field">
-   <label>Loan Start Date</label>
-   <input name="start_date" type="date" value="${today()}" required>
-  </div>
-
+  <div class="field"><label id="emiAmountLabel">Monthly EMI Amount (₹)</label><input name="emi_amount" type="number" min=".01" step=".01" required></div>
+  <div class="field"><label id="installmentLabel">Total Monthly Installments</label><input name="total_installments" type="number" min="1" step="1" required></div>
+  <div class="field"><label>Annual Interest Rate (%)</label><input name="annual_interest_rate" type="number" min="0" step=".01" value="0"></div>
+  <div class="field"><label>Loan Start Date</label><input name="start_date" type="date" value="${today()}" required></div>
   <button class="primary">Save Loan</button>
  </form>`);
-
+ $("emiFrequency").onchange=e=>{
+  const weekly=e.target.value==="weekly";
+  $("emiAmountLabel").textContent=weekly?"Weekly EMI Amount (₹)":"Monthly EMI Amount (₹)";
+  $("installmentLabel").textContent=weekly?"Total Weekly Installments":"Total Monthly Installments";
+ };
  $("recordForm").onsubmit=async e=>{
   e.preventDefault();
-
   const d=Object.fromEntries(new FormData(e.target));
-
-  ["principal_amount","total_payable","emi_amount",
-   "total_installments","annual_interest_rate"]
-   .forEach(k=>d[k]=Number(d[k]));
-
+  ["principal_amount","total_payable","emi_amount","total_installments","annual_interest_rate"].forEach(k=>d[k]=Number(d[k]));
   if(!d.provider.trim())return notify("Enter loan provider.");
-
-  if(d.total_payable<d.principal_amount)
-   return notify("Total payable cannot be below principal.");
-
-  if(d.total_installments<1||!Number.isInteger(d.total_installments))
-   return notify("Enter a valid installment count.");
-
-  if(d.principal_amount<=0||d.total_payable<=0||d.emi_amount<=0)
-   return notify("Enter valid loan amounts.");
-
+  if(d.total_payable<d.principal_amount)return notify("Total payable cannot be below principal.");
+  if(d.total_installments<1||!Number.isInteger(d.total_installments))return notify("Enter a valid installment count.");
+  if(d.principal_amount<=0||d.total_payable<=0||d.emi_amount<=0)return notify("Enter valid loan amounts.");
   d.status="active";
-
   await insert("loans",d);
  };
 }
 
-/* =====================================
-   EMI PAYMENT FORM
-===================================== */
-
+/* EMI FORM */
 function paymentModal(){
  const availableLoans=loans.filter(l=>
-  l.status!=="closed"&&remainingAmount(l)>0
+  l.status!=="closed"&&remainingAmount(l)>0&&remainingInstallments(l)>0
  );
-
- if(!availableLoans.length)
-  return notify("No active loans with outstanding balance.");
-
+ if(!availableLoans.length)return notify("No active loans with outstanding balance and installments.");
  const options=availableLoans.map(l=>`
-  <option value="${escapeHTML(l.id)}">
-   ${escapeHTML(l.provider)} - ${escapeHTML(l.loan_name||"Loan")}
-  </option>
+  <option value="${escapeHTML(l.id)}">${escapeHTML(l.provider)} - ${escapeHTML(l.loan_name||"Loan")} (${frequencyLabel(l)})</option>
  `).join("");
-
  openModal("Record EMI Payment",`
  <form id="recordForm">
-  <div class="field">
-   <label>Select Loan</label>
-   <select name="loan_id" required>${options}</select>
-  </div>
-
-  <div class="field">
-   <label>Installment Number</label>
-   <input name="installment_number" type="number" min="1" step="1" required>
-  </div>
-
-  <div class="field">
-   <label>EMI Amount Paid (₹)</label>
-   <input name="amount" type="number" min=".01" step=".01" required>
-  </div>
-
-  <div class="field">
-   <label>Payment Date</label>
-   <input name="payment_date" type="date" value="${today()}" required>
-  </div>
-
-  <div class="field">
-   <label>Payment Reference / Note</label>
-   <input name="note" placeholder="Transaction ID">
-  </div>
-
+  <div class="field"><label>Select Loan</label><select name="loan_id" id="paymentLoan" required>${options}</select></div>
+  <div class="field"><label>EMI Frequency</label><input id="paymentFrequency" value="${frequencyLabel(availableLoans[0])}" disabled></div>
+  <div class="field"><label>Installment Number</label><input name="installment_number" type="number" min="1" step="1" required></div>
+  <div class="field"><label>EMI Amount Paid (₹)</label><input name="amount" id="paymentAmount" type="number" min=".01" step=".01" value="${Number(availableLoans[0].emi_amount)}" required></div>
+  <div class="field"><label>Payment Date</label><input name="payment_date" type="date" value="${today()}" required></div>
+  <div class="field"><label>Payment Reference / Note</label><input name="note" placeholder="Transaction ID"></div>
   <button class="primary">Save EMI Payment</button>
  </form>`);
-
+ $("paymentLoan").onchange=e=>{
+  const loan=availableLoans.find(l=>String(l.id)===String(e.target.value));
+  if(loan){
+   $("paymentFrequency").value=frequencyLabel(loan);
+   $("paymentAmount").value=Number(loan.emi_amount);
+  }
+ };
  $("recordForm").onsubmit=async e=>{
   e.preventDefault();
-
   const d=Object.fromEntries(new FormData(e.target));
-
-  d.amount=Number(d.amount);
-  d.installment_number=Number(d.installment_number);
-
+  d.amount=Number(d.amount);d.installment_number=Number(d.installment_number);
   const loan=loans.find(l=>String(l.id)===String(d.loan_id));
-
   if(!loan)return notify("Loan not found.");
-
-  if(!Number.isInteger(d.installment_number)||
-     d.installment_number<1||
-     d.installment_number>Number(loan.total_installments))
-   return notify("Invalid installment number.");
-
-  if(!Number.isFinite(d.amount)||d.amount<=0)
-   return notify("Enter a valid EMI amount.");
-
-  if(payments.some(p=>
-   String(p.loan_id)===String(loan.id)&&
-   Number(p.installment_number)===d.installment_number
-  ))
-   return notify("This EMI is already recorded.");
-
-  if(d.amount>remainingAmount(loan))
-   return notify("Amount exceeds remaining loan.");
-
+  if(!Number.isInteger(d.installment_number)||d.installment_number<1||d.installment_number>Number(loan.total_installments))return notify("Invalid installment number.");
+  if(d.installment_number!==paidInstallments(loan.id)+1)return notify("Please record installments in order. Next installment: "+(paidInstallments(loan.id)+1));
+  if(!Number.isFinite(d.amount)||d.amount<=0)return notify("Enter a valid EMI amount.");
+  if(payments.some(p=>String(p.loan_id)===String(loan.id)&&Number(p.installment_number)===d.installment_number))return notify("This EMI is already recorded.");
+  if(d.amount>remainingAmount(loan))return notify("Amount exceeds remaining loan.");
   d.loan_id=String(loan.id);
-
   await insert("emi_payments",d);
  };
 }
 
-/* =====================================
-   DATABASE INSERT
-===================================== */
-
+/* INSERT */
 async function insert(table,data){
  if(!db||!currentUser)return notify("Please login first.");
-
  const form=$("recordForm");
  const submitButton=form?.querySelector('button[type="submit"],button:not([type])');
-
- if(submitButton){
-  submitButton.disabled=true;
-  submitButton.textContent="Saving...";
- }
-
+ if(submitButton){submitButton.disabled=true;submitButton.textContent="Saving...";}
  try{
-  const record={
-   ...data,
-   user_id:currentUser.id
-  };
-
+  const record={...data,user_id:currentUser.id};
   const {error}=await db.from(table).insert(record);
-
   if(error)throw error;
-
-  closeModal();
-  notify("Record saved successfully.");
-
+  closeModal();notify("Record saved successfully.");
   await loadData();
-
  }catch(error){
-  console.error(error);
-  notify(error.message||"Unable to save record.");
-
-  if(submitButton){
-   submitButton.disabled=false;
-   submitButton.textContent="Save";
-  }
+  console.error(error);notify(error.message||"Unable to save record.");
+  if(submitButton){submitButton.disabled=false;submitButton.textContent="Save";}
  }
 }
 
-/* =====================================
-   AUTH STATE & INITIALIZATION
-===================================== */
-
+/* INITIALIZATION */
 async function init(){
  try{
   db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
   const {data,error}=await db.auth.getSession();
-
   if(error)throw error;
-
-  if(data.session){
-   currentUser=data.session.user;
-   openApplication();
-  }
-
+  if(data.session){currentUser=data.session.user;openApplication();}
   db.auth.onAuthStateChange((event,session)=>{
-
    if(event==="PASSWORD_RECOVERY"){
     recoveryMode=true;
     $("app").classList.add("hidden");
@@ -1247,19 +730,12 @@ async function init(){
     $("resetScreen").classList.remove("hidden");
     return;
    }
-
    if(session){
-    if(!recoveryMode&&
-       (!currentUser||currentUser.id!==session.user.id)){
-     currentUser=session.user;
-     openApplication();
+    if(!recoveryMode&&(!currentUser||currentUser.id!==session.user.id)){
+     currentUser=session.user;openApplication();
     }
    }else{
-    currentUser=null;
-    savings=[];
-    loans=[];
-    payments=[];
-
+    currentUser=null;savings=[];loans=[];payments=[];
     if(!recoveryMode){
      $("app").classList.add("hidden");
      $("resetScreen").classList.add("hidden");
@@ -1267,15 +743,11 @@ async function init(){
     }
    }
   });
-
  }catch(error){
-  console.error(error);
-  notify("Supabase initialization failed: "+error.message);
+  console.error(error);notify("Supabase initialization failed: "+error.message);
  }
 }
-
 init();
-
 </script>
 </body>
 </html>
