@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoneyTrack | Finance Manager</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --white: #ffffff;
+            --blue: #3867e8;
+            --blue-light: #edf2ff;
+            --green: #159b68;
+            --red: #dc4c58;
+            --text: #172033;
+            --muted: #778198;
+            --border: #e7ebf2;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, sans-serif;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        button.primary {
+            background: var(--blue);
+            color: white;
+            border: 0;
+            padding: 11px 17px;
+            border-radius: 9px;
+            font-weight: bold;
+        }
+
+        button.secondary {
+            background: #eef1f7;
+            color: #34405a;
+            border: 0;
+            padding: 10px 15px;
+            border-radius: 9px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            outline: none;
+            background: white;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--blue);
+        }
+
+        .auth {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+        }
+
+        .auth-box {
+            width: 100%;
+            max-width: 420px;
+            padding: 30px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 23px;
+            font-weight: 800;
+        }
+
+        .logo-icon {
+            background: var(--blue);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 11px;
+        }
+
+        .auth h1 {
+            margin-top: 30px;
+        }
+
+        .field {
+            margin: 17px 0;
+        }
+
+        .field label {
+            display: block;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 7px;
+        }
+
+        .link {
+            border: 0;
+            background: none;
+            color: var(--blue);
+            font-weight: bold;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 245px;
+            background: white;
+            border-right: 1px solid var(--border);
+            padding: 25px 17px;
+        }
+
+        .sidebar .logo {
+            margin-bottom: 35px;
+        }
+
+        .nav button {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 13px;
+            border: 0;
+            border-radius: 9px;
+            background: white;
+            color: #68738a;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        .nav button.active,
+        .nav button:hover {
+            background: var(--blue-light);
+            color: var(--blue);
+        }
+
+        .main {
+            margin-left: 245px;
+            padding: 30px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            gap: 15px;
+        }
+
+        .header h1 {
+            margin: 0;
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .card,
+        .panel {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .card small {
+            color: var(--muted);
+        }
+
+        .card h2 {
+            font-size: 25px;
+            margin: 13px 0 5px;
+        }
+
+        .panel {
+            margin-top: 20px;
+        }
+
+        .panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .panel h3 {
+            margin: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 550px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 13px 10px;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+
+        th {
+            color: var(--muted);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        .progress {
+            height: 9px;
+            background: #edf0f5;
+            border-radius: 20px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress span {
+            display: block;
+            height: 100%;
+            background: var(--green);
+        }
+
+        .modal-bg {
+            position: fixed;
+            inset: 0;
+            background: #0007;
+            display: grid;
+            place-items: center;
+            padding: 15px;
+            z-index: 10;
+        }
+
+        .modal {
+            background: white;
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow: auto;
+            padding: 25px;
+            border-radius: 15px;
+        }
+
+        .modal h2 {
+            margin-top: 0;
+        }
+
+        .modal .field {
+            margin: 13px 0;
+        }
+
+        .empty {
+            text-align: center;
+            color: var(--muted);
+            padding: 25px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 13px 20px;
+            background: #172033;
+            color: white;
+            border-radius: 9px;
+            z-index: 30;
+        }
+
+        @media(max-width:1000px) {
+            .cards {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media(max-width:700px) {
+            .sidebar {
+                position: relative;
+                width: 100%;
+                height: auto;
+                padding: 15px;
+            }
+
+            .sidebar .logo {
+                margin-bottom: 12px;
+            }
+
+            .nav {
+                display: flex;
+                overflow-x: auto;
+                gap: 5px;
+            }
+
+            .nav button {
+                white-space: nowrap;
+                width: auto;
+                margin: 0;
+            }
+
+            .main {
+                margin: 0;
+                padding: 17px;
+            }
+
+            .header {
+                align-items: flex-start;
+            }
+
+            .cards {
+                gap: 9px;
+            }
+
+            .card {
+                padding: 13px;
+            }
+
+            .card h2 {
+                font-size: 19px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- LOGIN / REGISTER -->
+
+    <div class="auth" id="authScreen">
+        <div class="auth-box">
+
+            <div class="logo">
+                <span class="logo-icon">M</span>
+                MoneyTrack
+            </div>
+
+            <h1 id="authTitle">Welcome Back</h1>
+            <p class="muted" id="authDescription">
+                Sign in to manage your money.
+            </p>
+
+            <form id="authForm">
+
+                <div class="field hidden" id="nameField">
+                    <label>Full Name</label>
+                    <input id="name" placeholder="Enter your name">
+                </div>
+
+                <div class="field">
+                    <label>Email Address</label>
+                    <input id="email" type="email" required>
+                </div>
+
+                <div class="field">
+                    <label>Password</label>
+                    <input id="password" type="password" minlength="8" required>
+                </div>
+
+                <button class="primary" style="width:100%" id="authButton">
+                    Sign In
+                </button>
+
+            </form>
+
+            <p style="text-align:center;margin-top:20px">
+                <span id="switchText">New user?</span>
+                <button class="link" id="switchButton">Create Account</button>
+            </p>
+
+        </div>
+    </div>
+
+    <!-- MAIN APPLICATION -->
+
+    <div id="app" class="hidden">
+
+        <aside class="sidebar">
+
+            <div class="logo">
+                <span class="logo-icon">M</span>
+                MoneyTrack
+            </div>
+
+            <nav class="nav">
+
+                <button class="active" data-page="dashboard">▦ Overview</button>
+                <button data-page="savings">◈ Savings</button>
+                <button data-page="loans">▤ My Loans</button>
+                <button data-page="payments">↗ EMI Payments</button>
+                <button data-page="transactions">⇄ Transactions</button>
+
+            </nav>
+
+            <div style="position:absolute;bottom:20px;color:#8992a5;font-size:12px">
+                MoneyTrack Finance Manager
+            </div>
+
+        </aside>
+
+        <main class="main">
+
+            <header class="header">
+                <div>
+                    <h1 id="pageTitle">Overview</h1>
+                    <p class="muted">Manage your financial records.</p>
+                </div>
+
+                <div>
+                    <span id="userEmail" class="muted"></span>
+                    <button class="secondary" id="logout">Logout</button>
+                </div>
+            </header>
+
+            <div id="content"></div>
+
+        </main>
+
+    </div>
+
+    <div id="modalRoot"></div>
+    <div id="toastRoot"></div>
+
+    <script>
+
+        /* =================================
+           SUPABASE CONFIGURATION
+        ================================= */
+
+        const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+        const SUPABASE_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+        let db = null;
+        let currentUser = null;
+        let isRegister = false;
+
+        let savings = [];
+        let loans = [];
+        let payments = [];
+
+        const $ = id => document.getElementById(id);
+
+        const money = n =>
+            new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: "INR",
+                maximumFractionDigits: 2
+            }).format(Number(n) || 0);
+
+        const escapeHTML = value =>
+            String(value ?? "").replace(/[&<>"']/g, c => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[c]));
+
+        function notify(message) {
+            $("toastRoot").innerHTML =
+                `<div class="toast">${escapeHTML(message)}</div>`;
+
+            setTimeout(() => $("toastRoot").innerHTML = "", 3000);
+        }
+
+        /* =================================
+           AUTHENTICATION
+        ================================= */
+
+        $("switchButton").onclick = () => {
+
+            isRegister = !isRegister;
+
+            $("authTitle").textContent =
+                isRegister ? "Create Account" : "Welcome Back";
+
+            $("authDescription").textContent =
+                isRegister
+                    ? "Create your personal MoneyTrack account."
+                    : "Sign in to manage your money.";
+
+            $("nameField").classList.toggle("hidden", !isRegister);
+
+            $("authButton").textContent =
+                isRegister ? "Create Account" : "Sign In";
+
+            $("switchText").textContent =
+                isRegister ? "Already registered?" : "New user?";
+
+            $("switchButton").textContent =
+                isRegister ? "Sign In" : "Create Account";
+        };
+
+        $("authForm").onsubmit = async e => {
+
+            e.preventDefault();
+
+            if (!db) return notify("Configure Supabase first.");
+
+            const email = $("email").value;
+            const password = $("password").value;
+
+            let result;
+
+            if (isRegister) {
+
+                result = await db.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: { full_name: $("name").value }
+                    }
+                });
+
+            } else {
+
+                result = await db.auth.signInWithPassword({
+                    email,
+                    password
+                });
+
+            }
+
+            if (result.error) return notify(result.error.message);
+
+            if (isRegister && !result.data.session) {
+                notify("Check your email to confirm registration.");
+                return;
+            }
+
+            currentUser = result.data.user;
+            openApplication();
+        };
+
+        $("logout").onclick = async () => {
+            await db.auth.signOut();
+            currentUser = null;
+            $("app").classList.add("hidden");
+            $("authScreen").classList.remove("hidden");
+        };
+
+        /* =================================
+           APPLICATION
+        ================================= */
+
+        function openApplication() {
+
+            $("authScreen").classList.add("hidden");
+            $("app").classList.remove("hidden");
+
+            $("userEmail").textContent = currentUser.email;
+
+            loadData();
+        }
+
+        async function loadData() {
+
+            if (!db || !currentUser) return;
+
+            const [s, l, p] = await Promise.all([
+
+                db.from("savings_transactions")
+                    .select("*")
+                    .order("transaction_date", { ascending: false }),
+
+                db.from("loans")
+                    .select("*"),
+
+                db.from("emi_payments")
+                    .select("*")
+                    .order("payment_date", { ascending: false })
+
+            ]);
+
+            if (s.error || l.error || p.error) {
+                notify((s.error || l.error || p.error).message);
+                return;
+            }
+
+            savings = s.data || [];
+            loans = l.data || [];
+            payments = p.data || [];
+
+            render();
+        }
+
+        /* =================================
+           FINANCIAL CALCULATIONS
+        ================================= */
+
+        function savingsBalance() {
+
+            return savings.reduce((total, x) =>
+                total + (x.type === "deposit"
+                    ? Number(x.amount)
+                    : -Number(x.amount)), 0);
+        }
+
+        function loanPaid(id) {
+
+            return payments
+                .filter(p => p.loan_id === id)
+                .reduce((total, p) => total + Number(p.amount), 0);
+        }
+
+        function paidInstallments(id) {
+
+            return new Set(
+                payments
+                    .filter(p => p.loan_id === id)
+                    .map(p => p.installment_number)
+            ).size;
+        }
+
+        function remainingAmount(loan) {
+
+            return Math.max(
+                0,
+                Number(loan.total_payable) - loanPaid(loan.id)
+            );
+        }
+
+        function remainingInstallments(loan) {
+
+            return Math.max(
+                0,
+                Number(loan.total_installments) - paidInstallments(loan.id)
+            );
+        }
+
+        function totalEMIPaid() {
+
+            return payments.reduce(
+                (total, p) => total + Number(p.amount), 0
+            );
+        }
+
+        function totalRemaining() {
+
+            return loans
+                .filter(l => l.status !== "closed")
+                .reduce((total, l) => total + remainingAmount(l), 0);
+        }
+
+        /* =================================
+           NAVIGATION
+        ================================= */
+
+        let currentPage = "dashboard";
+
+        document.querySelectorAll("[data-page]").forEach(button => {
+
+            button.onclick = () => {
+
+                currentPage = button.dataset.page;
+
+                document.querySelectorAll("[data-page]")
+                    .forEach(b => b.classList.remove("active"));
+
+                button.classList.add("active");
+
+                render();
+            };
+
+        });
+
+        /* =================================
+           DASHBOARD
+        ================================= */
+
+        function stat(title, value, description) {
+
+            return `
+    <div class="card">
+      <small>${title}</small>
+      <h2>${value}</h2>
+      <small>${description}</small>
+    </div>
+  `;
+        }
+
+        function dashboard() {
+
+            const remainingEMIs = loans.reduce(
+                (total, l) => total + remainingInstallments(l), 0
+            );
+
+            return `
+
+    <div class="cards">
+
+      ${stat("Total Savings", money(savingsBalance()),
+                "Your recorded savings")}
+
+      ${stat("Outstanding Loans", money(totalRemaining()),
+                    "Remaining loan amount")}
+
+      ${stat("Total EMI Paid", money(totalEMIPaid()),
+                        "Payments recorded")}
+
+      ${stat("EMI Remaining", remainingEMIs,
+                            "Installments remaining")}
+
+    </div>
+
+    <div class="panel">
+
+      <div class="panel-head">
+        <h3>My Loans Overview</h3>
+        <button class="primary" onclick="loanModal()">+ Add Loan</button>
+      </div>
+
+      ${loans.length ? loans.map(l => {
+
+                                const paid = loanPaid(l.id);
+
+                                const progress = Number(l.total_payable)
+                                    ? Math.min(100, paid / Number(l.total_payable) * 100)
+                                    : 0;
+
+                                return `
+
+          <div style="padding:15px 0;border-bottom:1px solid #eee">
+
+            <b>${escapeHTML(l.provider)}</b>
+
+            <span style="float:right">
+              ${money(remainingAmount(l))} remaining
+            </span>
+
+            <p class="muted">
+              ${paidInstallments(l.id)} /
+              ${l.total_installments} EMIs paid
+            </p>
+
+            <div class="progress">
+              <span style="width:${progress}%"></span>
+            </div>
+
+            <small class="muted">${progress.toFixed(1)}% completed</small>
+
+          </div>
+
+        `;
+
+                            }).join("") : `<div class="empty">No loans added yet.</div>`}
+
+    </div>
+
+    <div class="panel">
+
+      <h3>Quick Actions</h3>
+
+      <br>
+
+      <button class="primary" onclick="savingModal()">+ Add Savings</button>
+
+      <button class="secondary" onclick="loanModal()">+ Add Loan</button>
+
+      <button class="secondary" onclick="paymentModal()">+ Record EMI</button>
+
+    </div>
+  `;
+        }
+
+        /* =================================
+           SAVINGS PAGE
+        ================================= */
+
+        function savingsPage() {
+
+            return `
+
+    <div class="panel">
+
+      <div class="panel-head">
+        <h3>My Savings</h3>
+        <button class="primary" onclick="savingModal()">+ Add Transaction</button>
+      </div>
+
+      <h2>${money(savingsBalance())}</h2>
+
+      <p class="muted">Current recorded savings balance</p>
+
+      <div class="table-wrap">
+        <table>
+
+          <tr>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Type</th>
+            <th>Amount</th>
+          </tr>
+
+          ${savings.map(x => `
+
+            <tr>
+              <td>${escapeHTML(x.transaction_date)}</td>
+              <td>${escapeHTML(x.description)}</td>
+              <td>${escapeHTML(x.type)}</td>
+              <td>${money(x.amount)}</td>
+            </tr>
+
+          `).join("") || `
+            <tr><td colspan="4" class="empty">No savings records.</td></tr>
+          `}
+
+        </table>
+      </div>
+
+    </div>
+  `;
+        }
+
+        /* =================================
+           LOANS PAGE
+        ================================= */
+
+        function loansPage() {
+
+            return `
+
+    <div class="panel">
+
+      <div class="panel-head">
+        <h3>My Loans</h3>
+        <button class="primary" onclick="loanModal()">+ Add Loan</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+
+          <tr>
+            <th>Provider</th>
+            <th>Loan Amount</th>
+            <th>Monthly EMI</th>
+            <th>EMI Paid</th>
+            <th>Remaining</th>
+            <th>EMIs Left</th>
+          </tr>
+
+          ${loans.map(l => `
+
+            <tr>
+              <td>${escapeHTML(l.provider)}</td>
+              <td>${money(l.principal_amount)}</td>
+              <td>${money(l.emi_amount)}</td>
+              <td>${money(loanPaid(l.id))}</td>
+              <td>${money(remainingAmount(l))}</td>
+              <td>${remainingInstallments(l)}</td>
+            </tr>
+
+          `).join("") || `
+            <tr><td colspan="6" class="empty">No loans available.</td></tr>
+          `}
+
+        </table>
+      </div>
+
+    </div>
+  `;
+        }
+
+        /* =================================
+           EMI PAYMENT PAGE
+        ================================= */
+
+        function paymentsPage() {
+
+            return `
+
+    <div class="panel">
+
+      <div class="panel-head">
+        <h3>EMI Payment History</h3>
+
+        <button class="primary"
+          onclick="paymentModal()"
+          ${loans.length ? "" : "disabled"}>
+          + Record EMI
+        </button>
+      </div>
+
+      <h2>${money(totalEMIPaid())}</h2>
+
+      <p class="muted">Total EMI paid</p>
+
+      <div class="table-wrap">
+        <table>
+
+          <tr>
+            <th>Payment Date</th>
+            <th>Provider</th>
+            <th>Installment</th>
+            <th>Amount</th>
+            <th>Note</th>
+          </tr>
+
+          ${payments.map(p => {
+
+                const loan = loans.find(l => l.id === p.loan_id);
+
+                return `
+
+              <tr>
+                <td>${escapeHTML(p.payment_date)}</td>
+                <td>${escapeHTML(loan?.provider || "Loan")}</td>
+                <td>${p.installment_number}</td>
+                <td>${money(p.amount)}</td>
+                <td>${escapeHTML(p.note || "-")}</td>
+              </tr>
+
+            `;
+
+            }).join("") || `
+            <tr><td colspan="5" class="empty">No payments recorded.</td></tr>
+          `}
+
+        </table>
+      </div>
+
+    </div>
+  `;
+        }
+
+        /* =================================
+           TRANSACTION HISTORY
+        ================================= */
+
+        function transactionsPage() {
+
+            const records = [
+
+                ...savings.map(x => ({
+                    date: x.transaction_date,
+                    type: x.type,
+                    description: x.description,
+                    amount: x.amount
+                })),
+
+                ...payments.map(x => ({
+                    date: x.payment_date,
+                    type: "EMI Payment",
+                    description: x.note,
+                    amount: x.amount
+                }))
+
+            ].sort((a, b) => b.date.localeCompare(a.date));
+
+            return `
+
+    <div class="panel">
+
+      <h3>All Transactions</h3>
+
+      <br>
+
+      <div class="table-wrap">
+        <table>
+
+          <tr>
+            <th>Date</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Amount</th>
+          </tr>
+
+          ${records.map(x => `
+
+            <tr>
+              <td>${escapeHTML(x.date)}</td>
+              <td>${escapeHTML(x.type)}</td>
+              <td>${escapeHTML(x.description || "-")}</td>
+              <td>${money(x.amount)}</td>
+            </tr>
+
+          `).join("") || `
+            <tr><td colspan="4" class="empty">No transactions found.</td></tr>
+          `}
+
+        </table>
+      </div>
+
+    </div>
+  `;
+        }
+
+        /* =================================
+           RENDER PAGES
+        ================================= */
+
+        function render() {
+
+            const pages = {
+
+                dashboard: ["Overview", dashboard],
+                savings: ["Savings", savingsPage],
+                loans: ["My Loans", loansPage],
+                payments: ["EMI Payments", paymentsPage],
+                transactions: ["Transactions", transactionsPage]
+
+            };
+
+            const selected = pages[currentPage];
+
+            $("pageTitle").textContent = selected[0];
+
+            $("content").innerHTML = selected[1]();
+        }
+
+        /* =================================
+           MODAL SYSTEM
+        ================================= */
+
+        function openModal(title, html) {
+
+            $("modalRoot").innerHTML = `
+
+    <div class="modal-bg" id="modalBg">
+
+      <div class="modal">
+
+        <h2>${title}</h2>
+
+        ${html}
+
+        <button class="secondary" onclick="closeModal()">
+          Cancel
+        </button>
+
+      </div>
+
+    </div>
+
+  `;
+
+        }
+
+        function closeModal() {
+            $("modalRoot").innerHTML = "";
+        }
+
+        /* =================================
+           SAVINGS FORM
+        ================================= */
+
+        function savingModal() {
+
+            openModal("Add Savings Transaction", `
+
+    <form id="recordForm">
+
+      <div class="field">
+        <label>Transaction Type</label>
+        <select name="type">
+          <option value="deposit">Deposit</option>
+          <option value="withdrawal">Withdrawal</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Amount (₹)</label>
+        <input name="amount" type="number" min=".01" step=".01" required>
+      </div>
+
+      <div class="field">
+        <label>Date</label>
+        <input name="transaction_date" type="date"
+          value="${new Date().toISOString().slice(0, 10)}" required>
+      </div>
+
+      <div class="field">
+        <label>Description</label>
+        <input name="description" placeholder="Monthly savings">
+      </div>
+
+      <button class="primary">Save Transaction</button>
+
+    </form>
+
+  `);
+
+            $("recordForm").onsubmit = async e => {
+
+                e.preventDefault();
+
+                const d = Object.fromEntries(new FormData(e.target));
+
+                d.amount = Number(d.amount);
+
+                if (d.type === "withdrawal" && d.amount > savingsBalance())
+                    return notify("Insufficient recorded savings.");
+
+                await insert("savings_transactions", d);
+            };
+        }
+
+        /* =================================
+           LOAN FORM
+        ================================= */
+
+        function loanModal() {
+
+            openModal("Add New Loan", `
+
+    <form id="recordForm">
+
+      <div class="field">
+        <label>Loan Provider</label>
+        <input name="provider" required placeholder="Bank / Lender">
+      </div>
+
+      <div class="field">
+        <label>Loan Name</label>
+        <input name="loan_name" placeholder="Personal Loan">
+      </div>
+
+      <div class="field">
+        <label>Principal Loan Amount (₹)</label>
+        <input name="principal_amount" type="number" min=".01" step=".01" required>
+      </div>
+
+      <div class="field">
+        <label>Total Amount Payable (₹)</label>
+        <input name="total_payable" type="number" min=".01" step=".01" required>
+      </div>
+
+      <div class="field">
+        <label>Monthly EMI (₹)</label>
+        <input name="emi_amount" type="number" min=".01" step=".01" required>
+      </div>
+
+      <div class="field">
+        <label>Total EMI Installments</label>
+        <input name="total_installments" type="number" min="1" required>
+      </div>
+
+      <div class="field">
+        <label>Annual Interest Rate (%)</label>
+        <input name="annual_interest_rate" type="number" min="0" step=".01" value="0">
+      </div>
+
+      <div class="field">
+        <label>Loan Start Date</label>
+        <input name="start_date" type="date" required>
+      </div>
+
+      <button class="primary">Save Loan</button>
+
+    </form>
+
+  `);
+
+            $("recordForm").onsubmit = async e => {
+
+                e.preventDefault();
+
+                const d = Object.fromEntries(new FormData(e.target));
+
+                ["principal_amount", "total_payable", "emi_amount",
+                    "total_installments", "annual_interest_rate"]
+                    .forEach(k => d[k] = Number(d[k]));
+
+                if (d.total_payable < d.principal_amount)
+                    return notify("Total payable cannot be below principal.");
+
+                d.status = "active";
+
+                await insert("loans", d);
+            };
+        }
+
+        /* =================================
+           EMI PAYMENT FORM
+        ================================= */
+
+        function paymentModal() {
+
+            if (!loans.length) return notify("Add a loan first.");
+
+            const options = loans
+                .filter(l => l.status !== "closed")
+                .map(l => `
+      <option value="${l.id}">
+        ${escapeHTML(l.provider)} - ${escapeHTML(l.loan_name || "Loan")}
+      </option>
+    `).join("");
+
+            openModal("Record EMI Payment", `
+
+    <form id="recordForm">
+
+      <div class="field">
+        <label>Select Loan</label>
+        <select name="loan_id" required>${options}</select>
+      </div>
+
+      <div class="field">
+        <label>Installment Number</label>
+        <input name="installment_number" type="number" min="1" required>
+      </div>
+
+      <div class="field">
+        <label>EMI Amount Paid (₹)</label>
+        <input name="amount" type="number" min=".01" step=".01" required>
+      </div>
+
+      <div class="field">
+        <label>Payment Date</label>
+        <input name="payment_date" type="date"
+          value="${new Date().toISOString().slice(0, 10)}" required>
+      </div>
+
+      <div class="field">
+        <label>Payment Reference / Note</label>
+        <input name="note" placeholder="Transaction ID">
+      </div>
+
+      <button class="primary">Save EMI Payment</button>
+
+    </form>
+
+  `);
+
+            $("recordForm").onsubmit = async e => {
+
+                e.preventDefault();
+
+                const d = Object.fromEntries(new FormData(e.target));
+
+                d.installment_number = Number(d.installment_number);
+                d.amount = Number(d.amount);
+
+                const loan = loans.find(l => l.id === d.loan_id);
+
+                if (!loan) return;
+
+                if (d.installment_number > Number(loan.total_installments))
+                    return notify("Invalid installment number.");
+
+                if (payments.some(p =>
+                    p.loan_id === loan.id &&
+                    Number(p.installment_number) === d.installment_number
+                ))
+                    return notify("This EMI is already recorded.");
+
+                if (d.amount > remainingAmount(loan))
+                    return notify("Amount exceeds remaining loan.");
+
+                await insert("emi_payments", d);
+            };
+        }
+
+        /* =================================
+           DATABASE INSERT
+        ================================= */
+
+        async function insert(table, data) {
+
+            const { error } = await db.from(table).insert(data);
+
+            if (error) return notify(error.message);
+
+            closeModal();
+
+            notify("Record saved successfully.");
+
+            await loadData();
+        }
+
+        /* =================================
+           INITIALIZATION
+        ================================= */
+
+        async function init() {
+
+            if (
+                SUPABASE_URL.includes("YOUR_") ||
+                SUPABASE_KEY.includes("YOUR_")
+            ) {
+                notify("Add your Supabase credentials to activate MoneyTrack.");
+                return;
+            }
+
+            db = window.supabase.createClient(
+                SUPABASE_URL,
+                SUPABASE_KEY
+            );
+
+            const { data } = await db.auth.getSession();
+
+            if (data.session) {
+                currentUser = data.session.user;
+                openApplication();
+            }
+
+            db.auth.onAuthStateChange((event, session) => {
+
+                if (session && !currentUser) {
+                    currentUser = session.user;
+                    openApplication();
+                }
+
+                if (!session) {
+                    currentUser = null;
+                    $("app").classList.add("hidden");
+                    $("authScreen").classList.remove("hidden");
+                }
+
+            });
+        }
+
+        init();
+
+    </script>
+
+</body>
+
+</html>
