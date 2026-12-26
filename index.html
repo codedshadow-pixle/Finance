@@ -1349,7 +1349,21 @@
         init();
 
     </script>
+<!-- Supabase Library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<script>
+const SUPABASE_URL = "https://gmfqvexdnjcjumtmkahr.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_E5MnVTcbTbXxNjN2ezNDdA_SolrrY5g";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+console.log("Supabase Connected Successfully!");
+</script>
 </body>
 
 </html>
