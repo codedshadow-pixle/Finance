@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,7 +16,7 @@ button{cursor:pointer}
 .hidden{display:none!important}
 .primary{background:var(--blue);color:#fff;border:0;padding:11px 17px;border-radius:9px;font-weight:bold}
 .secondary{background:#eef1f7;color:#34405a;border:0;padding:10px 15px;border-radius:9px}
-.danger{background:#fff0f0;color:var(--red);border:0;padding:10px 15px;border-radius:9px}
+.danger{background:#fff0f0;color:var(--red);border:0;padding:9px 12px;border-radius:9px}
 button:disabled{opacity:.5;cursor:not-allowed}
 input,select{width:100%;padding:11px;border:1px solid var(--border);border-radius:9px;outline:none;background:#fff}
 input:focus,select:focus{border-color:var(--blue)}
@@ -45,7 +44,7 @@ input:focus,select:focus{border-color:var(--blue)}
 .panel{margin-top:20px}
 .panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}
 .panel h3{margin:0}
-table{width:100%;border-collapse:collapse;min-width:600px}
+table{width:100%;border-collapse:collapse;min-width:650px}
 th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--border);font-size:13px}
 th{color:var(--muted)}
 .table-wrap{overflow-x:auto}
@@ -399,8 +398,13 @@ function loanPaid(id){
 return payments.filter(p=>String(p.loan_id)===String(id)).reduce((t,p)=>t+Number(p.amount),0);
 }
 
+/* Highest recorded installment number is treated as paid installment count.
+   Example: If installment 5 is entered, 5 installments are counted as paid. */
 function paidInstallments(id){
-return new Set(payments.filter(p=>String(p.loan_id)===String(id)).map(p=>Number(p.installment_number))).size;
+const nums=payments
+.filter(p=>String(p.loan_id)===String(id))
+.map(p=>Number(p.installment_number)||0);
+return nums.length?Math.max(...nums):0;
 }
 
 function remainingAmount(l){
@@ -535,7 +539,7 @@ async function deleteSavings(id){
 if(!currentUser||!db)return notify("Please login first.");
 const entry=savings.find(x=>String(x.id)===String(id));
 if(!entry)return notify("Savings entry not found.");
-const confirmed=confirm("Are you sure you want to delete this savings entry?\n\nType: "+entry.type+"\nAmount: "+money(entry.amount)+"\nDate: "+entry.transaction_date+"\n\nThis action cannot be undone.");
+const confirmed=confirm("Delete this savings entry?\n\nType: "+entry.type+"\nAmount: "+money(entry.amount)+"\nDate: "+entry.transaction_date+"\n\nThis action cannot be undone.");
 if(!confirmed)return;
 try{
 const{data,error}=await db.from("savings_transactions").delete().eq("id",id).eq("user_id",currentUser.id).select("id");
@@ -579,7 +583,7 @@ return`
 <p class="muted">Total EMI paid</p>
 <div class="table-wrap">
 <table>
-<tr><th>Date</th><th>Provider</th><th>Frequency</th><th>Installment</th><th>Amount</th><th>Note</th></tr>
+<tr><th>Date</th><th>Provider</th><th>Frequency</th><th>Installment</th><th>Amount</th><th>Note</th><th>Action</th></tr>
 ${payments.map(p=>{
 const l=loans.find(x=>String(x.id)===String(p.loan_id));
 return`
@@ -590,31 +594,80 @@ return`
 <td>${escapeHTML(p.installment_number)}</td>
 <td>${money(p.amount)}</td>
 <td>${escapeHTML(p.note||"-")}</td>
+<td><button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button></td>
 </tr>`;
-}).join("")||'<tr><td colspan="6" class="empty">No payments recorded.</td></tr>'}
+}).join("")||'<tr><td colspan="7" class="empty">No payments recorded.</td></tr>'}
 </table>
 </div>
 </div>`;
 }
 
+/* Delete EMI and recalculate the loan totals automatically after reload */
+async function deletePayment(id){
+if(!currentUser||!db)return notify("Please login first.");
+const payment=payments.find(p=>String(p.id)===String(id));
+if(!payment)return notify("EMI payment not found.");
+
+const loan=loans.find(l=>String(l.id)===String(payment.loan_id));
+const confirmed=confirm(
+"Delete this EMI payment?\n\n"+
+"Loan: "+(loan?.provider||"Loan")+"\n"+
+"Installment: "+payment.installment_number+"\n"+
+"Amount: "+money(payment.amount)+"\n"+
+"Date: "+payment.payment_date+"\n\n"+
+"Paid amount and remaining EMI will be recalculated."
+);
+if(!confirmed)return;
+
+try{
+const{data,error}=await db.from("emi_payments")
+.delete()
+.eq("id",id)
+.eq("user_id",currentUser.id)
+.select("id");
+
+if(error)throw error;
+if(!data||data.length===0){
+return notify("EMI not deleted. Check your database permissions.");
+}
+
+notify("EMI payment deleted. Loan totals recalculated.");
+await loadData();
+}catch(err){
+console.error(err);
+notify(err.message||"Unable to delete EMI payment.");
+}
+}
+
 function transactionsPage(){
 const rows=[
-...savings.map(x=>({date:x.transaction_date,type:x.type,desc:x.description,amount:x.amount})),
-...payments.map(x=>({date:x.payment_date,type:"EMI Payment",desc:x.note,amount:x.amount}))
+...savings.map(x=>({
+id:x.id,table:"savings",date:x.transaction_date,
+type:x.type,desc:x.description,amount:x.amount
+})),
+...payments.map(x=>({
+id:x.id,table:"payment",date:x.payment_date,
+type:"EMI Payment",desc:x.note,amount:x.amount,
+installment:x.installment_number
+}))
 ].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+
 return`
 <div class="panel">
 <h3>All Transactions</h3>
 <div class="table-wrap">
 <table>
-<tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr>
+<tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Action</th></tr>
 ${rows.map(x=>`
 <tr>
 <td>${escapeHTML(x.date)}</td>
 <td>${escapeHTML(x.type)}</td>
-<td>${escapeHTML(x.desc||"-")}</td>
+<td>${escapeHTML(x.desc|| (x.installment?"Installment "+x.installment:"-"))}</td>
 <td>${money(x.amount)}</td>
-</tr>`).join("")||'<tr><td colspan="4" class="empty">No transactions found.</td></tr>'}
+<td>
+<button class="danger" onclick="${x.table==="savings"?"deleteSavings":"deletePayment"}('${escapeHTML(x.id)}')">Delete</button>
+</td>
+</tr>`).join("")||'<tr><td colspan="5" class="empty">No transactions found.</td></tr>'}
 </table>
 </div>
 </div>`;
@@ -728,8 +781,6 @@ await insert("loans",d);
 };
 }
 
-/* UPDATED EMI FUNCTION: MANUAL INSTALLMENT NUMBER */
-
 function paymentModal(){
 const available=loans.filter(l=>
 l.status!=="closed"&&
@@ -762,7 +813,7 @@ openModal("Record EMI Payment",`
 
 <div class="field">
 <label>Installment Number</label>
-<input name="installment_number" id="installmentNumber" type="number" min="1" step="1" placeholder="Enter installment number (e.g. 5)" required>
+<input name="installment_number" id="installmentNumber" type="number" min="1" step="1" max="${Number(available[0].total_installments)}" placeholder="Enter installment number (e.g. 5)" required>
 <small class="muted">Enter the actual EMI installment number manually.</small>
 </div>
 
@@ -790,6 +841,7 @@ if(l){
 $("paymentFrequency").value=frequencyLabel(l);
 $("paymentAmount").value=Number(l.emi_amount);
 $("installmentNumber").value="";
+$("installmentNumber").max=Number(l.total_installments);
 }
 };
 
