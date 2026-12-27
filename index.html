@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -22,9 +23,7 @@
             --border: #e7ebf2
         }
 
-        * {
-            box-sizing: border-box
-        }
+        * { box-sizing: border-box }
 
         body {
             margin: 0;
@@ -33,19 +32,9 @@
             font-family: Arial, sans-serif
         }
 
-        button,
-        input,
-        select {
-            font: inherit
-        }
-
-        button {
-            cursor: pointer
-        }
-
-        .hidden {
-            display: none !important
-        }
+        button, input, select { font: inherit }
+        button { cursor: pointer }
+        .hidden { display: none !important }
 
         .primary {
             background: var(--blue);
@@ -72,13 +61,9 @@
             border-radius: 9px
         }
 
-        button:disabled {
-            opacity: .5;
-            cursor: not-allowed
-        }
+        button:disabled { opacity: .5; cursor: not-allowed }
 
-        input,
-        select {
+        input, select {
             width: 100%;
             padding: 11px;
             border: 1px solid var(--border);
@@ -87,10 +72,7 @@
             background: #fff
         }
 
-        input:focus,
-        select:focus {
-            border-color: var(--blue)
-        }
+        input:focus, select:focus { border-color: var(--blue) }
 
         .auth {
             min-height: 100vh;
@@ -124,13 +106,8 @@
             border-radius: 11px
         }
 
-        .auth h1 {
-            margin-top: 30px
-        }
-
-        .field {
-            margin: 15px 0
-        }
+        .auth h1 { margin-top: 30px }
+        .field { margin: 15px 0 }
 
         .field label {
             display: block;
@@ -158,9 +135,7 @@
             padding: 25px 17px
         }
 
-        .sidebar .logo {
-            margin-bottom: 35px
-        }
+        .sidebar .logo { margin-bottom: 35px }
 
         .nav button {
             display: block;
@@ -175,8 +150,7 @@
             font-weight: bold
         }
 
-        .nav button.active,
-        .nav button:hover {
+        .nav button.active, .nav button:hover {
             background: var(--blue-light);
             color: var(--blue)
         }
@@ -195,14 +169,8 @@
             gap: 15px
         }
 
-        .header h1 {
-            margin: 0;
-            font-size: 27px
-        }
-
-        .muted {
-            color: var(--muted)
-        }
+        .header h1 { margin: 0; font-size: 27px }
+        .muted { color: var(--muted) }
 
         .cards {
             display: grid;
@@ -210,8 +178,7 @@
             gap: 15px
         }
 
-        .card,
-        .panel {
+        .card, .panel {
             background: #fff;
             border: 1px solid var(--border);
             border-radius: 14px;
@@ -224,9 +191,7 @@
             overflow-wrap: anywhere
         }
 
-        .card small {
-            color: var(--muted)
-        }
+        .card small { color: var(--muted) }
 
         .card-icon {
             width: 38px;
@@ -240,9 +205,7 @@
             margin-bottom: 13px
         }
 
-        .panel {
-            margin-top: 20px
-        }
+        .panel { margin-top: 20px }
 
         .panel-head {
             display: flex;
@@ -252,9 +215,7 @@
             margin-bottom: 15px
         }
 
-        .panel h3 {
-            margin: 0
-        }
+        .panel h3 { margin: 0 }
 
         table {
             width: 100%;
@@ -262,21 +223,15 @@
             min-width: 650px
         }
 
-        th,
-        td {
+        th, td {
             text-align: left;
             padding: 13px 10px;
             border-bottom: 1px solid var(--border);
             font-size: 13px
         }
 
-        th {
-            color: var(--muted)
-        }
-
-        .table-wrap {
-            overflow-x: auto
-        }
+        th { color: var(--muted) }
+        .table-wrap { overflow-x: auto }
 
         .progress {
             height: 9px;
@@ -312,15 +267,8 @@
             border-radius: 15px
         }
 
-        .modal h2 {
-            margin-top: 0
-        }
-
-        .empty {
-            text-align: center;
-            color: var(--muted);
-            padding: 25px
-        }
+        .modal h2 { margin-top: 0 }
+        .empty { text-align: center; color: var(--muted); padding: 25px }
 
         .toast {
             position: fixed;
@@ -335,24 +283,10 @@
             overflow-wrap: anywhere
         }
 
-        .password-row {
-            display: flex;
-            gap: 8px
-        }
-
-        .password-row input {
-            flex: 1
-        }
-
-        .password-row button {
-            white-space: nowrap
-        }
-
-        .actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px
-        }
+        .password-row { display: flex; gap: 8px }
+        .password-row input { flex: 1 }
+        .password-row button { white-space: nowrap }
+        .actions { display: flex; flex-wrap: wrap; gap: 8px }
 
         .profile-button {
             display: flex;
@@ -376,12 +310,9 @@
             font-weight: bold
         }
 
-        .profile-info {
-            min-width: 0
-        }
+        .profile-info { min-width: 0 }
 
-        .profile-info b,
-        .profile-info small {
+        .profile-info b, .profile-info small {
             display: block;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -431,13 +362,8 @@
             border-radius: 5px 5px 0 0
         }
 
-        .chart-bar.income {
-            background: var(--green)
-        }
-
-        .chart-bar.expense {
-            background: var(--red)
-        }
+        .chart-bar.income { background: var(--green) }
+        .chart-bar.expense { background: var(--red) }
 
         .chart-column small {
             font-size: 11px;
@@ -473,9 +399,7 @@
         }
 
         @media(max-width:1100px) {
-            .cards {
-                grid-template-columns: repeat(2, 1fr)
-            }
+            .cards { grid-template-columns: repeat(2, 1fr) }
         }
 
         @media(max-width:700px) {
@@ -486,9 +410,7 @@
                 padding: 15px
             }
 
-            .sidebar .logo {
-                margin-bottom: 12px
-            }
+            .sidebar .logo { margin-bottom: 12px }
 
             .nav {
                 display: flex;
@@ -502,36 +424,19 @@
                 margin: 0
             }
 
-            .main {
-                margin: 0;
-                padding: 17px
-            }
+            .main { margin: 0; padding: 17px }
 
             .header {
                 align-items: flex-start;
                 flex-direction: column
             }
 
-            .cards {
-                gap: 9px
-            }
+            .cards { gap: 9px }
+            .card { padding: 13px }
+            .card h2 { font-size: 19px }
 
-            .card {
-                padding: 13px
-            }
-
-            .card h2 {
-                font-size: 19px
-            }
-
-            .profile-info b,
-            .profile-info small {
-                max-width: 210px
-            }
-
-            .chart {
-                gap: 5px
-            }
+            .profile-info b, .profile-info small { max-width: 210px }
+            .chart { gap: 5px }
         }
     </style>
 </head>
@@ -588,8 +493,7 @@
                     <label>Confirm New Password</label>
                     <div class="password-row">
                         <input id="confirmPassword" type="password" minlength="8" required>
-                        <button type="button" class="secondary"
-                            onclick="toggleField('confirmPassword',this)">Show</button>
+                        <button type="button" class="secondary" onclick="toggleField('confirmPassword',this)">Show</button>
                     </div>
                 </div>
                 <button class="primary" style="width:100%" id="resetButton">Update Password</button>
@@ -956,7 +860,7 @@ ${loans.length ? loans.map(l => {
 </div>`;
         }
 
-        /* SAVINGS PAGE - EDIT AND DELETE */
+        /* SAVINGS PAGE */
 
         function savingsPage() {
             return `
@@ -984,8 +888,6 @@ ${savings.map(x => `
 </div>
 </div>`;
         }
-
-        /* ADD SAVINGS */
 
         function savingModal() {
             openModal("Add Savings Transaction", `
@@ -1021,8 +923,6 @@ ${savings.map(x => `
                 await insert("savings_transactions", d);
             };
         }
-
-        /* EDIT SAVINGS */
 
         function editSavings(id) {
             if (!currentUser || !db) return notify("Please login first.");
@@ -1063,7 +963,6 @@ ${savings.map(x => `
 
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
 
-                /* Calculate balance excluding the old entry */
                 const balanceWithout = savingsBalance() - (entry.type === "deposit" ? Number(entry.amount) : -Number(entry.amount));
                 const newBalance = balanceWithout + (d.type === "deposit" ? d.amount : -d.amount);
 
@@ -1095,8 +994,6 @@ ${savings.map(x => `
             };
         }
 
-        /* DELETE SAVINGS */
-
         async function deleteSavings(id) {
             if (!currentUser || !db) return notify("Please login first.");
 
@@ -1121,7 +1018,7 @@ ${savings.map(x => `
             }
         }
 
-        /* LOANS PAGE - EDIT AND DELETE */
+        /* LOANS PAGE */
 
         function loansPage() {
             return `
@@ -1154,8 +1051,6 @@ ${loans.map(l => `
 </div>
 </div>`;
         }
-
-        /* ADD LOAN */
 
         function loanModal() {
             openModal("Add New Loan", `
@@ -1242,8 +1137,6 @@ ${loans.map(l => `
                 await insert("loans", d);
             };
         }
-
-        /* EDIT LOAN - EXISTING EMI HISTORY IS PRESERVED */
 
         function editLoan(id) {
             if (!currentUser || !db) return notify("Please login first.");
@@ -1352,7 +1245,6 @@ ${loans.map(l => `
 
                 if (d.annual_interest_rate < 0) return notify("Invalid interest rate.");
 
-                /* Protect existing payment records */
                 const alreadyPaid = loanPaid(id);
                 const highestInstallment = paidInstallments(id);
 
@@ -1367,7 +1259,6 @@ ${loans.map(l => `
                 d.amount = d.principal_amount;
                 d.repayment_frequency = d.emi_frequency;
 
-                /* Preserve existing status and other loan data */
                 b.disabled = true;
                 b.textContent = "Updating...";
 
@@ -1393,8 +1284,6 @@ ${loans.map(l => `
                 }
             };
         }
-
-        /* DELETE LOAN - PROTECT EMI HISTORY */
 
         async function deleteLoan(id) {
             if (!currentUser || !db) return notify("Please login first.");
@@ -1437,45 +1326,111 @@ ${loans.map(l => `
             }
         }
 
-        /* EMI PAYMENTS */
+        /* EMI PAYMENTS - PROVIDER-WISE HISTORY */
 
         function paymentsPage() {
-            const available = loans.some(l => l.status !== "closed" && remainingAmount(l) > 0 && remainingInstallments(l) > 0);
+            const available = loans.some(l =>
+                l.status !== "closed" &&
+                remainingAmount(l) > 0 &&
+                remainingInstallments(l) > 0
+            );
+
+            const groups = new Map();
+
+            payments.forEach(p => {
+                const loan = loans.find(
+                    l => String(l.id) === String(p.loan_id)
+                );
+
+                const provider = loan
+                    ? (String(loan.provider || "").trim() || "Unknown Provider")
+                    : "Unlinked Payments";
+
+                const key = provider.toLowerCase();
+
+                if (!groups.has(key)) {
+                    groups.set(key, {
+                        name: provider,
+                        payments: []
+                    });
+                }
+
+                groups.get(key).payments.push({
+                    payment: p,
+                    loan: loan
+                });
+            });
+
+            const providerSections = [...groups.values()].map(group => {
+                const providerTotal = group.payments.reduce(
+                    (total, item) =>
+                        total + Number(item.payment.amount || 0),
+                    0
+                );
+
+                return `
+<div class="panel">
+
+    <div class="panel-head">
+        <div>
+            <h3>${escapeHTML(group.name)}</h3>
+            <small class="muted">
+                ${group.payments.length} payment(s)
+            </small>
+        </div>
+        <h3>${money(providerTotal)}</h3>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Date</th>
+                <th>Loan</th>
+                <th>Frequency</th>
+                <th>Installment</th>
+                <th>Amount</th>
+                <th>Note</th>
+                <th>Action</th>
+            </tr>
+
+            ${group.payments.map(({ payment: p, loan: l }) => `
+                <tr>
+                    <td>${escapeHTML(p.payment_date)}</td>
+                    <td>${escapeHTML(l?.loan_name || l?.provider || "Unlinked Loan")}</td>
+                    <td>${l ? frequencyLabel(l) : escapeHTML(p.payment_frequency || "—")}</td>
+                    <td>${escapeHTML(p.installment_number)}</td>
+                    <td>${money(p.amount)}</td>
+                    <td>${escapeHTML(p.note || "-")}</td>
+                    <td>
+                        <div class="actions">
+                            <button class="secondary" onclick="editPayment('${escapeHTML(p.id)}')">Edit</button>
+                            <button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join("")}
+        </table>
+    </div>
+
+</div>`;
+            }).join("");
+
             return `
 <div class="panel">
-<div class="panel-head">
-<h3>EMI Payment History</h3>
-<button class="primary" onclick="paymentModal()" ${available ? "" : "disabled"}>+ Record EMI</button>
-</div>
-<h2>${money(totalEMIPaid())}</h2>
-<p class="muted">Total EMI paid</p>
-<div class="table-wrap">
-<table>
-<tr><th>Date</th><th>Provider</th><th>Frequency</th><th>Installment</th><th>Amount</th><th>Note</th><th>Action</th></tr>
-${payments.map(p => {
-                const l = loans.find(x => String(x.id) === String(p.loan_id));
-                return `
-<tr>
-<td>${escapeHTML(p.payment_date)}</td>
-<td>${escapeHTML(l?.provider || "Loan")}</td>
-<td>${l ? frequencyLabel(l) : escapeHTML(p.payment_frequency || "—")}</td>
-<td>${escapeHTML(p.installment_number)}</td>
-<td>${money(p.amount)}</td>
-<td>${escapeHTML(p.note || "-")}</td>
-<td>
-<div class="actions">
-<button class="secondary" onclick="editPayment('${escapeHTML(p.id)}')">Edit</button>
-<button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button>
-</div>
-</td>
-</tr>`;
-            }).join("") || '<tr><td colspan="7" class="empty">No payments recorded.</td></tr>'}
-</table>
-</div>
-</div>`;
-        }
+    <div class="panel-head">
+        <h3>EMI Payment History</h3>
+        <button class="primary" onclick="paymentModal()" ${available ? "" : "disabled"}>
+            + Record EMI
+        </button>
+    </div>
 
-        /* EDIT EMI PAYMENT */
+    <h2>${money(totalEMIPaid())}</h2>
+    <p class="muted">Combined total EMI paid across all providers</p>
+</div>
+
+${providerSections || '<div class="panel empty">No payments recorded.</div>'}
+`;
+        }
 
         function editPayment(id) {
             if (!currentUser || !db) return notify("Please login first.");
@@ -1569,11 +1524,7 @@ ${payments.map(p => {
                     b.textContent = "Update EMI Payment";
                 }
             };
-
-            /* END EDIT EMI */
         }
-
-        /* DELETE EMI */
 
         async function deletePayment(id) {
             if (!currentUser || !db) return notify("Please login first.");
@@ -1652,8 +1603,6 @@ ${rows.map(x => `
 </div>`;
         }
 
-        /* RENDER */
-
         function render() {
             const pages = {
                 dashboard: ["Overview", dashboard],
@@ -1667,8 +1616,6 @@ ${rows.map(x => `
             $("pageTitle").textContent = p[0];
             $("content").innerHTML = p[1]();
         }
-
-        /* MODAL */
 
         function openModal(title, html) {
             $("modalRoot").innerHTML = `
@@ -1684,8 +1631,6 @@ ${html}
         function closeModal() {
             $("modalRoot").innerHTML = "";
         }
-
-        /* PAYMENT MODAL */
 
         function paymentModal() {
             const available = loans.filter(l =>
@@ -1771,8 +1716,6 @@ ${escapeHTML(l.loan_name || "Loan")}
             };
         }
 
-        /* DATABASE INSERT */
-
         async function insert(table, data) {
             if (!db || !currentUser) return notify("Please login first.");
 
@@ -1803,8 +1746,6 @@ ${escapeHTML(l.loan_name || "Loan")}
                 }
             }
         }
-
-        /* INITIALIZATION */
 
         async function init() {
             try {
