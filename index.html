@@ -398,8 +398,7 @@ function loanPaid(id){
 return payments.filter(p=>String(p.loan_id)===String(id)).reduce((t,p)=>t+Number(p.amount),0);
 }
 
-/* Highest recorded installment number is treated as paid installment count.
-   Example: If installment 5 is entered, 5 installments are counted as paid. */
+/* Highest recorded installment number is treated as paid installment count. */
 function paidInstallments(id){
 const nums=payments
 .filter(p=>String(p.loan_id)===String(id))
@@ -573,12 +572,14 @@ ${loans.map(l=>`
 </div>
 </div>`;
 }
-
 function paymentsPage(){
 const available=loans.some(l=>l.status!=="closed"&&remainingAmount(l)>0&&remainingInstallments(l)>0);
 return`
 <div class="panel">
-<div class="panel-head"><h3>EMI Payment History</h3><button class="primary" onclick="paymentModal()" ${available?"":"disabled"}>+ Record EMI</button></div>
+<div class="panel-head">
+<h3>EMI Payment History</h3>
+<button class="primary" onclick="paymentModal()" ${available?"":"disabled"}>+ Record EMI</button>
+</div>
 <h2>${money(totalEMIPaid())}</h2>
 <p class="muted">Total EMI paid</p>
 <div class="table-wrap">
@@ -594,7 +595,12 @@ return`
 <td>${escapeHTML(p.installment_number)}</td>
 <td>${money(p.amount)}</td>
 <td>${escapeHTML(p.note||"-")}</td>
-<td><button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button></td>
+<td>
+<div class="actions">
+<button class="secondary" onclick="editPayment('${escapeHTML(p.id)}')">Edit</button>
+<button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button>
+</div>
+</td>
 </tr>`;
 }).join("")||'<tr><td colspan="7" class="empty">No payments recorded.</td></tr>'}
 </table>
@@ -602,13 +608,147 @@ return`
 </div>`;
 }
 
-/* Delete EMI and recalculate the loan totals automatically after reload */
-async function deletePayment(id){
+/* Edit EMI Payment */
+function editPayment(id){
 if(!currentUser||!db)return notify("Please login first.");
+
 const payment=payments.find(p=>String(p.id)===String(id));
 if(!payment)return notify("EMI payment not found.");
 
 const loan=loans.find(l=>String(l.id)===String(payment.loan_id));
+if(!loan)return notify("Related loan not found.");
+
+openModal("Edit EMI Payment",`
+<form id="editPaymentForm">
+
+<div class="field">
+<label>Loan Provider</label>
+<input value="${escapeHTML(loan.provider||"Loan")}" disabled>
+</div>
+
+<div class="field">
+<label>Installment Number</label>
+<input name="installment_number"
+type="number"
+min="1"
+max="${Number(loan.total_installments)}"
+step="1"
+value="${Number(payment.installment_number)}"
+required>
+</div>
+
+<div class="field">
+<label>EMI Amount (₹)</label>
+<input name="amount"
+type="number"
+min=".01"
+step=".01"
+value="${Number(payment.amount)}"
+required>
+</div>
+
+<div class="field">
+<label>Payment Date</label>
+<input name="payment_date"
+type="date"
+value="${escapeHTML(payment.payment_date)}"
+required>
+</div>
+
+<div class="field">
+<label>Payment Reference / Note</label>
+<input name="note"
+value="${escapeHTML(payment.note||"")}"
+placeholder="Payment note">
+</div>
+
+<button class="primary" type="submit">Update EMI Payment</button>
+</form>
+`);
+
+$("editPaymentForm").onsubmit=async e=>{
+e.preventDefault();
+
+const form=e.target;
+const b=form.querySelector("button.primary");
+const d=Object.fromEntries(new FormData(form));
+
+d.installment_number=Number(d.installment_number);
+d.amount=Number(d.amount);
+
+if(
+!Number.isInteger(d.installment_number)||
+d.installment_number<1||
+d.installment_number>Number(loan.total_installments)
+){
+return notify("Enter a valid installment number.");
+}
+
+if(!Number.isFinite(d.amount)||d.amount<=0){
+return notify("Enter a valid EMI amount.");
+}
+
+const duplicate=payments.some(p=>
+String(p.id)!==String(id)&&
+String(p.loan_id)===String(payment.loan_id)&&
+Number(p.installment_number)===d.installment_number
+);
+
+if(duplicate){
+return notify("This installment number is already recorded.");
+}
+
+const otherPaid=loanPaid(loan.id)-Number(payment.amount);
+const totalPayable=Number(loan.total_payable??loan.amount??0);
+
+if(d.amount>totalPayable-otherPaid){
+return notify("EMI amount exceeds remaining loan balance.");
+}
+
+b.disabled=true;
+b.textContent="Updating...";
+
+try{
+const{data,error}=await db
+.from("emi_payments")
+.update({
+installment_number:d.installment_number,
+amount:d.amount,
+payment_date:d.payment_date,
+note:d.note
+})
+.eq("id",id)
+.eq("user_id",currentUser.id)
+.select("id");
+
+if(error)throw error;
+
+if(!data||data.length===0){
+throw Error("EMI not updated. Check database permissions.");
+}
+
+closeModal();
+notify("EMI payment updated successfully.");
+await loadData();
+
+}catch(err){
+console.error(err);
+notify(err.message||"Unable to update EMI payment.");
+b.disabled=false;
+b.textContent="Update EMI Payment";
+}
+};
+}
+
+/* Delete EMI and recalculate loan totals */
+async function deletePayment(id){
+if(!currentUser||!db)return notify("Please login first.");
+
+const payment=payments.find(p=>String(p.id)===String(id));
+if(!payment)return notify("EMI payment not found.");
+
+const loan=loans.find(l=>String(l.id)===String(payment.loan_id));
+
 const confirmed=confirm(
 "Delete this EMI payment?\n\n"+
 "Loan: "+(loan?.provider||"Loan")+"\n"+
@@ -617,6 +757,7 @@ const confirmed=confirm(
 "Date: "+payment.payment_date+"\n\n"+
 "Paid amount and remaining EMI will be recalculated."
 );
+
 if(!confirmed)return;
 
 try{
@@ -627,12 +768,14 @@ const{data,error}=await db.from("emi_payments")
 .select("id");
 
 if(error)throw error;
+
 if(!data||data.length===0){
 return notify("EMI not deleted. Check your database permissions.");
 }
 
 notify("EMI payment deleted. Loan totals recalculated.");
 await loadData();
+
 }catch(err){
 console.error(err);
 notify(err.message||"Unable to delete EMI payment.");
@@ -662,10 +805,15 @@ ${rows.map(x=>`
 <tr>
 <td>${escapeHTML(x.date)}</td>
 <td>${escapeHTML(x.type)}</td>
-<td>${escapeHTML(x.desc|| (x.installment?"Installment "+x.installment:"-"))}</td>
+<td>${escapeHTML(x.desc||(x.installment?"Installment "+x.installment:"-"))}</td>
 <td>${money(x.amount)}</td>
 <td>
+<div class="actions">
+${x.table==="payment"?`
+<button class="secondary" onclick="editPayment('${escapeHTML(x.id)}')">Edit</button>
+`: ""}
 <button class="danger" onclick="${x.table==="savings"?"deleteSavings":"deletePayment"}('${escapeHTML(x.id)}')">Delete</button>
+</div>
 </td>
 </tr>`).join("")||'<tr><td colspan="5" class="empty">No transactions found.</td></tr>'}
 </table>
@@ -681,6 +829,7 @@ loans:["My Loans",loansPage],
 payments:["EMI Payments",paymentsPage],
 transactions:["Transactions",transactionsPage]
 };
+
 const p=pages[currentPage]||pages.dashboard;
 $("pageTitle").textContent=p[0];
 $("content").innerHTML=p[1]();
@@ -697,35 +846,53 @@ ${html}
 </div>`;
 }
 
-function closeModal(){$("modalRoot").innerHTML="";}
+function closeModal(){
+$("modalRoot").innerHTML="";
+}
 
 function savingModal(){
 openModal("Add Savings Transaction",`
 <form id="recordForm">
 <div class="field">
 <label>Transaction Type</label>
-<select name="type"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select>
+<select name="type">
+<option value="deposit">Deposit</option>
+<option value="withdrawal">Withdrawal</option>
+</select>
 </div>
+
 <div class="field">
 <label>Amount (₹)</label>
 <input name="amount" type="number" min=".01" step=".01" required>
 </div>
+
 <div class="field">
 <label>Date</label>
 <input name="transaction_date" type="date" value="${today()}" required>
 </div>
+
 <div class="field">
 <label>Description</label>
 <input name="description" placeholder="Monthly savings">
 </div>
+
 <button class="primary">Save Transaction</button>
 </form>`);
+
 $("recordForm").onsubmit=async e=>{
 e.preventDefault();
+
 const d=Object.fromEntries(new FormData(e.target));
 d.amount=Number(d.amount);
-if(!Number.isFinite(d.amount)||d.amount<=0)return notify("Enter a valid amount.");
-if(d.type==="withdrawal"&&d.amount>savingsBalance())return notify("Insufficient recorded savings.");
+
+if(!Number.isFinite(d.amount)||d.amount<=0){
+return notify("Enter a valid amount.");
+}
+
+if(d.type==="withdrawal"&&d.amount>savingsBalance()){
+return notify("Insufficient recorded savings.");
+}
+
 await insert("savings_transactions",d);
 };
 }
@@ -733,50 +900,109 @@ await insert("savings_transactions",d);
 function loanModal(){
 openModal("Add New Loan",`
 <form id="recordForm">
-<div class="field"><label>Person Name</label><input name="person_name" required placeholder="Person name"></div>
-<div class="field"><label>Loan Provider</label><input name="provider" required placeholder="Bank / Lender"></div>
+
+<div class="field">
+<label>Person Name</label>
+<input name="person_name" required placeholder="Person name">
+</div>
+
+<div class="field">
+<label>Loan Provider</label>
+<input name="provider" required placeholder="Bank / Lender">
+</div>
+
 <div class="field">
 <label>Loan Type</label>
-<select name="type" required><option value="taken">Loan Taken</option><option value="given">Loan Given</option></select>
+<select name="type" required>
+<option value="taken">Loan Taken</option>
+<option value="given">Loan Given</option>
+</select>
 </div>
-<div class="field"><label>Loan Name</label><input name="loan_name" placeholder="Personal Loan"></div>
-<div class="field"><label>Principal Loan Amount (₹)</label><input name="principal_amount" type="number" min=".01" step=".01" required></div>
-<div class="field"><label>Total Amount Payable (₹)</label><input name="total_payable" type="number" min=".01" step=".01" required></div>
+
+<div class="field">
+<label>Loan Name</label>
+<input name="loan_name" placeholder="Personal Loan">
+</div>
+
+<div class="field">
+<label>Principal Loan Amount (₹)</label>
+<input name="principal_amount" type="number" min=".01" step=".01" required>
+</div>
+
+<div class="field">
+<label>Total Amount Payable (₹)</label>
+<input name="total_payable" type="number" min=".01" step=".01" required>
+</div>
+
 <div class="field">
 <label>EMI Frequency</label>
-<select name="emi_frequency" id="emiFrequency"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select>
+<select name="emi_frequency" id="emiFrequency">
+<option value="monthly">Monthly</option>
+<option value="weekly">Weekly</option>
+</select>
 </div>
+
 <div class="field">
 <label id="emiAmountLabel">Monthly EMI Amount (₹)</label>
 <input name="emi_amount" type="number" min=".01" step=".01" required>
 </div>
+
 <div class="field">
 <label id="installmentLabel">Total Monthly Installments</label>
 <input name="total_installments" type="number" min="1" step="1" required>
 </div>
-<div class="field"><label>Annual Interest Rate (%)</label><input name="annual_interest_rate" type="number" min="0" step=".01" value="0"></div>
-<div class="field"><label>Loan Start Date</label><input name="start_date" type="date" value="${today()}" required></div>
+
+<div class="field">
+<label>Annual Interest Rate (%)</label>
+<input name="annual_interest_rate" type="number" min="0" step=".01" value="0">
+</div>
+
+<div class="field">
+<label>Loan Start Date</label>
+<input name="start_date" type="date" value="${today()}" required>
+</div>
+
 <button class="primary">Save Loan</button>
 </form>`);
+
 $("emiFrequency").onchange=e=>{
 const w=e.target.value==="weekly";
 $("emiAmountLabel").textContent=w?"Weekly EMI Amount (₹)":"Monthly EMI Amount (₹)";
 $("installmentLabel").textContent=w?"Total Weekly Installments":"Total Monthly Installments";
 };
+
 $("recordForm").onsubmit=async e=>{
 e.preventDefault();
+
 const d=Object.fromEntries(new FormData(e.target));
+
 ["principal_amount","total_payable","emi_amount","total_installments","annual_interest_rate"].forEach(k=>d[k]=Number(d[k]));
-d.person_name=d.person_name.trim();d.provider=d.provider.trim();
-if(!d.person_name||!d.provider)return notify("Enter person name and provider.");
-if(d.principal_amount<=0||d.total_payable<d.principal_amount||d.emi_amount<=0)return notify("Check loan amounts.");
-if(!Number.isInteger(d.total_installments)||d.total_installments<1)return notify("Enter valid installment count.");
-if(d.annual_interest_rate<0)return notify("Invalid interest rate.");
+
+d.person_name=d.person_name.trim();
+d.provider=d.provider.trim();
+
+if(!d.person_name||!d.provider){
+return notify("Enter person name and provider.");
+}
+
+if(d.principal_amount<=0||d.total_payable<d.principal_amount||d.emi_amount<=0){
+return notify("Check loan amounts.");
+}
+
+if(!Number.isInteger(d.total_installments)||d.total_installments<1){
+return notify("Enter valid installment count.");
+}
+
+if(d.annual_interest_rate<0){
+return notify("Invalid interest rate.");
+}
+
 d.amount=d.principal_amount;
 d.type=String(d.type).trim().toLowerCase();
 d.paid_amount=0;
 d.repayment_frequency=d.emi_frequency;
 d.status="active";
+
 await insert("loans",d);
 };
 }
@@ -801,6 +1027,7 @@ ${escapeHTML(l.loan_name||"Loan")}
 
 openModal("Record EMI Payment",`
 <form id="recordForm">
+
 <div class="field">
 <label>Select Loan</label>
 <select name="loan_id" id="paymentLoan" required>${opts}</select>
@@ -813,13 +1040,18 @@ openModal("Record EMI Payment",`
 
 <div class="field">
 <label>Installment Number</label>
-<input name="installment_number" id="installmentNumber" type="number" min="1" step="1" max="${Number(available[0].total_installments)}" placeholder="Enter installment number (e.g. 5)" required>
+<input name="installment_number" id="installmentNumber"
+type="number" min="1" step="1"
+max="${Number(available[0].total_installments)}"
+placeholder="Enter installment number (e.g. 5)" required>
 <small class="muted">Enter the actual EMI installment number manually.</small>
 </div>
 
 <div class="field">
 <label>EMI Amount Paid (₹)</label>
-<input name="amount" id="paymentAmount" type="number" min=".01" step=".01" value="${Number(available[0].emi_amount)}" required>
+<input name="amount" id="paymentAmount"
+type="number" min=".01" step=".01"
+value="${Number(available[0].emi_amount)}" required>
 </div>
 
 <div class="field">
@@ -837,6 +1069,7 @@ openModal("Record EMI Payment",`
 
 $("paymentLoan").onchange=e=>{
 const l=available.find(x=>String(x.id)===String(e.target.value));
+
 if(l){
 $("paymentFrequency").value=frequencyLabel(l);
 $("paymentAmount").value=Number(l.emi_amount);
@@ -847,11 +1080,14 @@ $("installmentNumber").max=Number(l.total_installments);
 
 $("recordForm").onsubmit=async e=>{
 e.preventDefault();
+
 const d=Object.fromEntries(new FormData(e.target));
+
 d.amount=Number(d.amount);
 d.installment_number=Number(d.installment_number);
 
 const l=loans.find(x=>String(x.id)===String(d.loan_id));
+
 if(!l)return notify("Loan not found.");
 
 if(!Number.isInteger(d.installment_number)||d.installment_number<1){
@@ -875,24 +1111,38 @@ return notify("Check EMI amount against remaining loan.");
 
 d.loan_id=l.id;
 d.payment_frequency=frequency(l);
+
 await insert("emi_payments",d);
 };
 }
 
 async function insert(table,data){
 if(!db||!currentUser)return notify("Please login first.");
+
 const form=$("recordForm");
 const b=form?.querySelector("button.primary");
-if(b){b.disabled=true;b.textContent="Saving...";}
+
+if(b){
+b.disabled=true;
+b.textContent="Saving...";
+}
+
 try{
-const{error}=await db.from(table).insert({...data,user_id:currentUser.id});
+const{error}=await db.from(table).insert({
+...data,
+user_id:currentUser.id
+});
+
 if(error)throw error;
+
 closeModal();
 notify("Record saved successfully.");
 await loadData();
+
 }catch(err){
 console.error(err);
 notify(err.message||"Unable to save record.");
+
 if(b){
 b.disabled=false;
 b.textContent=table==="loans"?"Save Loan":table==="emi_payments"?"Save EMI Payment":"Save Transaction";
@@ -903,13 +1153,18 @@ b.textContent=table==="loans"?"Save Loan":table==="emi_payments"?"Save EMI Payme
 async function init(){
 try{
 db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
 const{data,error}=await db.auth.getSession();
+
 if(error)throw error;
+
 if(data.session){
 currentUser=data.session.user;
 openApplication();
 }
+
 db.auth.onAuthStateChange((event,session)=>{
+
 if(event==="PASSWORD_RECOVERY"){
 recoveryMode=true;
 $("app").classList.add("hidden");
@@ -917,6 +1172,7 @@ $("authScreen").classList.add("hidden");
 $("resetScreen").classList.remove("hidden");
 return;
 }
+
 if(session){
 if(!recoveryMode&&(!currentUser||currentUser.id!==session.user.id)){
 currentUser=session.user;
@@ -924,7 +1180,10 @@ openApplication();
 }
 }else{
 currentUser=null;
-savings=[];loans=[];payments=[];
+savings=[];
+loans=[];
+payments=[];
+
 if(!recoveryMode){
 $("app").classList.add("hidden");
 $("resetScreen").classList.add("hidden");
@@ -932,6 +1191,7 @@ $("authScreen").classList.remove("hidden");
 }
 }
 });
+
 }catch(err){
 console.error(err);
 notify("Supabase initialization failed: "+err.message);
