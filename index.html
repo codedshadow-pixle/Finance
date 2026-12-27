@@ -1517,6 +1517,8 @@
             `;
         }
 
+        // UPDATED: Savings table with individual Delete buttons
+
         function savingsPage() {
             return `
                 <div class="panel">
@@ -1544,23 +1546,106 @@
                                 <th>Description</th>
                                 <th>Type</th>
                                 <th>Amount</th>
+                                <th>Action</th>
                             </tr>
 
                             ${savings.map(x => `
-                                    <tr>
-                                        <td>${escapeHTML(x.transaction_date)}</td>
-                                        <td>${escapeHTML(x.description || "-")}</td>
-                                        <td>${escapeHTML(x.type)}</td>
-                                        <td>${money(x.amount)}</td>
-                                    </tr>
-                                `).join("")
-                ||
-                '<tr><td colspan="4" class="empty">No savings records.</td></tr>'
-                }
+                                <tr>
+                                    <td>
+                                        ${escapeHTML(x.transaction_date)}
+                                    </td>
+
+                                    <td>
+                                        ${escapeHTML(x.description || "-")}
+                                    </td>
+
+                                    <td>
+                                        ${escapeHTML(x.type)}
+                                    </td>
+
+                                    <td>
+                                        ${money(x.amount)}
+                                    </td>
+
+                                    <td>
+                                        <button
+                                            class="danger"
+                                            onclick="deleteSavings('${escapeHTML(x.id)}')"
+                                        >
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            `).join("")
+                            ||
+                            '<tr><td colspan="5" class="empty">No savings records.</td></tr>'
+                            }
                         </table>
                     </div>
                 </div>
             `;
+        }
+
+        // NEW: Delete individual savings transaction
+
+        async function deleteSavings(id) {
+
+            if (!currentUser || !db) {
+                return notify("Please login first.");
+            }
+
+            const entry = savings.find(
+                x => String(x.id) === String(id)
+            );
+
+            if (!entry) {
+                return notify("Savings entry not found.");
+            }
+
+            const confirmed = confirm(
+                "Are you sure you want to delete this savings entry?\n\n" +
+                "Type: " + entry.type + "\n" +
+                "Amount: " + money(entry.amount) + "\n" +
+                "Date: " + entry.transaction_date + "\n\n" +
+                "This action cannot be undone."
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+
+                const { data, error } = await db
+                    .from("savings_transactions")
+                    .delete()
+                    .eq("id", id)
+                    .eq("user_id", currentUser.id)
+                    .select("id");
+
+                if (error) {
+                    throw error;
+                }
+
+                if (!data || data.length === 0) {
+                    return notify(
+                        "Entry not deleted. Check your database permissions."
+                    );
+                }
+
+                notify("Savings entry deleted successfully.");
+
+                await loadData();
+
+            } catch (err) {
+
+                console.error(err);
+
+                notify(
+                    err.message || "Unable to delete savings entry."
+                );
+
+            }
         }
 
         function loansPage() {
@@ -1888,10 +1973,10 @@
                         <div class="field">
                             <label>Loan Type</label>
 
-                         <select name="type" required>
-    <option value="taken">Loan Taken</option>
-    <option value="given">Loan Given</option>
-</select>
+                            <select name="type" required>
+                                <option value="taken">Loan Taken</option>
+                                <option value="given">Loan Given</option>
+                            </select>
                         </div>
 
                         <div class="field">
