@@ -7,7 +7,8 @@
 
     <title>MoneyTrack | Finance Manager</title>
 
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233867e8'/%3E%3Ctext x='50%25' y='55%25' font-size='40' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='Arial' font-weight='bold'%3EM%3C/text%3E%3C/svg%3E">
+    <link rel="icon"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233867e8'/%3E%3Ctext x='50%25' y='55%25' font-size='40' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='Arial' font-weight='bold'%3EM%3C/text%3E%3C/svg%3E">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -558,64 +559,34 @@
 
                 <div class="field hidden" id="nameField">
                     <label>Username / Full Name</label>
-                    <input
-                        id="name"
-                        placeholder="Enter your name"
-                        autocomplete="name"
-                    >
+                    <input id="name" placeholder="Enter your name" autocomplete="name">
                 </div>
 
                 <div class="field">
                     <label>Email Address</label>
-                    <input
-                        id="email"
-                        type="email"
-                        required
-                        autocomplete="email"
-                    >
+                    <input id="email" type="email" required autocomplete="email">
                 </div>
 
                 <div class="field">
                     <label>Password</label>
 
                     <div class="password-row">
-                        <input
-                            id="password"
-                            type="password"
-                            minlength="8"
-                            required
-                            autocomplete="current-password"
-                        >
+                        <input id="password" type="password" minlength="8" required autocomplete="current-password">
 
-                        <button
-                            type="button"
-                            class="secondary"
-                            id="togglePassword"
-                        >
+                        <button type="button" class="secondary" id="togglePassword">
                             Show
                         </button>
                     </div>
                 </div>
 
-                <button
-                    class="primary"
-                    style="width:100%"
-                    id="authButton"
-                >
+                <button class="primary" style="width:100%" id="authButton">
                     Sign In
                 </button>
 
             </form>
 
-            <div
-                style="text-align:right;margin-top:12px"
-                id="forgotArea"
-            >
-                <button
-                    class="link"
-                    id="forgotButton"
-                    type="button"
-                >
+            <div style="text-align:right;margin-top:12px" id="forgotArea">
+                <button class="link" id="forgotButton" type="button">
                     Forgot Password?
                 </button>
             </div>
@@ -623,11 +594,7 @@
             <p style="text-align:center;margin-top:20px">
                 <span id="switchText">New user?</span>
 
-                <button
-                    class="link"
-                    id="switchButton"
-                    type="button"
-                >
+                <button class="link" id="switchButton" type="button">
                     Create Account
                 </button>
             </p>
@@ -655,18 +622,9 @@
                     <label>New Password</label>
 
                     <div class="password-row">
-                        <input
-                            id="newPassword"
-                            type="password"
-                            minlength="8"
-                            required
-                        >
+                        <input id="newPassword" type="password" minlength="8" required>
 
-                        <button
-                            type="button"
-                            class="secondary"
-                            onclick="toggleField('newPassword',this)"
-                        >
+                        <button type="button" class="secondary" onclick="toggleField('newPassword',this)">
                             Show
                         </button>
                     </div>
@@ -676,28 +634,15 @@
                     <label>Confirm New Password</label>
 
                     <div class="password-row">
-                        <input
-                            id="confirmPassword"
-                            type="password"
-                            minlength="8"
-                            required
-                        >
+                        <input id="confirmPassword" type="password" minlength="8" required>
 
-                        <button
-                            type="button"
-                            class="secondary"
-                            onclick="toggleField('confirmPassword',this)"
-                        >
+                        <button type="button" class="secondary" onclick="toggleField('confirmPassword',this)">
                             Show
                         </button>
                     </div>
                 </div>
 
-                <button
-                    class="primary"
-                    style="width:100%"
-                    id="resetButton"
-                >
+                <button class="primary" style="width:100%" id="resetButton">
                     Update Password
                 </button>
 
@@ -757,10 +702,7 @@
 
                 <div class="actions">
 
-                    <button
-                        class="profile-button"
-                        id="profileButton"
-                    >
+                    <button class="profile-button" id="profileButton">
                         <span class="avatar" id="headerAvatar">U</span>
 
                         <span class="profile-info">
@@ -1398,48 +1340,48 @@
 
                 <div class="cards">
                     ${stat(
-                        "Total Savings",
-                        money(savingsBalance()),
-                        "Your recorded savings",
-                        "₹"
-                    )}
+                "Total Savings",
+                money(savingsBalance()),
+                "Your recorded savings",
+                "₹"
+            )}
 
                     ${stat(
-                        "Outstanding Loans",
-                        money(totalRemaining()),
-                        "Remaining loan amount",
-                        "↗"
-                    )}
+                "Outstanding Loans",
+                money(totalRemaining()),
+                "Remaining loan amount",
+                "↗"
+            )}
 
                     ${stat(
-                        "Total EMI Paid",
-                        money(totalEMIPaid()),
-                        "Payments recorded",
-                        "✓"
-                    )}
+                "Total EMI Paid",
+                money(totalEMIPaid()),
+                "Payments recorded",
+                "✓"
+            )}
 
                     ${stat(
-                        "EMI Remaining",
-                        rem,
-                        "Installments remaining",
-                        "▤"
-                    )}
+                "EMI Remaining",
+                rem,
+                "Installments remaining",
+                "▤"
+            )}
                 </div>
 
                 <div class="cards" style="margin-top:15px">
                     ${stat(
-                        "Weekly Loans",
-                        weekly,
-                        "Active weekly loans",
-                        "W"
-                    )}
+                "Weekly Loans",
+                weekly,
+                "Active weekly loans",
+                "W"
+            )}
 
                     ${stat(
-                        "Monthly Loans",
-                        monthly,
-                        "Active monthly loans",
-                        "M"
-                    )}
+                "Monthly Loans",
+                monthly,
+                "Active monthly loans",
+                "M"
+            )}
                 </div>
 
                 <div class="panel">
@@ -1500,27 +1442,26 @@
                         </button>
                     </div>
 
-                    ${
-                        loans.length
-                            ? loans.map(l => {
-                                const paid = loanPaid(l.id);
+                    ${loans.length
+                    ? loans.map(l => {
+                        const paid = loanPaid(l.id);
 
-                                const total = Number(
-                                    l.total_payable || l.amount || 0
-                                );
+                        const total = Number(
+                            l.total_payable || l.amount || 0
+                        );
 
-                                const pct = total
-                                    ? Math.min(100, paid / total * 100)
-                                    : 0;
+                        const pct = total
+                            ? Math.min(100, paid / total * 100)
+                            : 0;
 
-                                return `
+                        return `
                                     <div style="padding:15px 0;border-bottom:1px solid #eee">
                                         <b>
                                             ${escapeHTML(
-                                                l.provider ||
-                                                l.person_name ||
-                                                "Loan"
-                                            )}
+                            l.provider ||
+                            l.person_name ||
+                            "Loan"
+                        )}
                                         </b>
 
                                         <span class="badge">
@@ -1547,9 +1488,9 @@
                                         </small>
                                     </div>
                                 `;
-                            }).join("")
-                            : '<div class="empty">No loans added yet.</div>'
-                    }
+                    }).join("")
+                    : '<div class="empty">No loans added yet.</div>'
+                }
                 </div>
 
                 <div class="panel">
@@ -1605,8 +1546,7 @@
                                 <th>Amount</th>
                             </tr>
 
-                            ${
-                                savings.map(x => `
+                            ${savings.map(x => `
                                     <tr>
                                         <td>${escapeHTML(x.transaction_date)}</td>
                                         <td>${escapeHTML(x.description || "-")}</td>
@@ -1614,9 +1554,9 @@
                                         <td>${money(x.amount)}</td>
                                     </tr>
                                 `).join("")
-                                ||
-                                '<tr><td colspan="4" class="empty">No savings records.</td></tr>'
-                            }
+                ||
+                '<tr><td colspan="4" class="empty">No savings records.</td></tr>'
+                }
                         </table>
                     </div>
                 </div>
@@ -1651,8 +1591,7 @@
                                 <th>Installments Left</th>
                             </tr>
 
-                            ${
-                                loans.map(l => `
+                            ${loans.map(l => `
                                     <tr>
                                         <td>${escapeHTML(l.person_name || "-")}</td>
                                         <td>${escapeHTML(l.provider || "-")}</td>
@@ -1669,9 +1608,9 @@
                                         <td>${remainingInstallments(l)}</td>
                                     </tr>
                                 `).join("")
-                                ||
-                                '<tr><td colspan="9" class="empty">No loans available.</td></tr>'
-                            }
+                ||
+                '<tr><td colspan="9" class="empty">No loans available.</td></tr>'
+                }
                         </table>
                     </div>
                 </div>
@@ -1716,13 +1655,12 @@
                                 <th>Note</th>
                             </tr>
 
-                            ${
-                                payments.map(p => {
-                                    const l = loans.find(
-                                        x => String(x.id) === String(p.loan_id)
-                                    );
+                            ${payments.map(p => {
+                const l = loans.find(
+                    x => String(x.id) === String(p.loan_id)
+                );
 
-                                    return `
+                return `
                                         <tr>
                                             <td>${escapeHTML(p.payment_date)}</td>
 
@@ -1731,11 +1669,10 @@
                                             </td>
 
                                             <td>
-                                                ${
-                                                    l
-                                                        ? frequencyLabel(l)
-                                                        : escapeHTML(p.payment_frequency || "—")
-                                                }
+                                                ${l
+                        ? frequencyLabel(l)
+                        : escapeHTML(p.payment_frequency || "—")
+                    }
                                             </td>
 
                                             <td>${escapeHTML(p.installment_number)}</td>
@@ -1745,10 +1682,10 @@
                                             <td>${escapeHTML(p.note || "-")}</td>
                                         </tr>
                                     `;
-                                }).join("")
-                                ||
-                                '<tr><td colspan="6" class="empty">No payments recorded.</td></tr>'
-                            }
+            }).join("")
+                ||
+                '<tr><td colspan="6" class="empty">No payments recorded.</td></tr>'
+                }
                         </table>
                     </div>
                 </div>
@@ -1787,8 +1724,7 @@
                                 <th>Amount</th>
                             </tr>
 
-                            ${
-                                rows.map(x => `
+                            ${rows.map(x => `
                                     <tr>
                                         <td>${escapeHTML(x.date)}</td>
                                         <td>${escapeHTML(x.type)}</td>
@@ -1796,9 +1732,9 @@
                                         <td>${money(x.amount)}</td>
                                     </tr>
                                 `).join("")
-                                ||
-                                '<tr><td colspan="4" class="empty">No transactions found.</td></tr>'
-                            }
+                ||
+                '<tr><td colspan="4" class="empty">No transactions found.</td></tr>'
+                }
                         </table>
                     </div>
                 </div>
@@ -2117,6 +2053,7 @@
                 }
 
                 d.amount = d.principal_amount;
+                d.type = String(d.type).trim().toLowerCase();
                 d.paid_amount = 0;
                 d.repayment_frequency = d.emi_frequency;
                 d.status = "active";
@@ -2427,4 +2364,5 @@
     </script>
 
 </body>
+
 </html>
