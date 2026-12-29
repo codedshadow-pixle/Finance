@@ -642,30 +642,22 @@
         let db = null, currentUser = null, isRegister = false, currentPage = "dashboard";
         let savings = [], loans = [], payments = [], recoveryMode = false;
 
-        // Common Indian banks. The input also accepts any manually typed account name.
         const INDIAN_BANKS = [
-            "State Bank of India", "Punjab National Bank", "Bank of Baroda",
-            "Canara Bank", "Union Bank of India", "Bank of India", "Indian Bank",
-            "Central Bank of India", "UCO Bank", "Bank of Maharashtra",
-            "Punjab & Sind Bank", "Indian Overseas Bank", "HDFC Bank", "ICICI Bank",
-            "Axis Bank", "Kotak Mahindra Bank", "IndusInd Bank", "IDFC FIRST Bank",
-            "YES Bank", "Federal Bank", "South Indian Bank", "Karnataka Bank",
-            "Karur Vysya Bank", "City Union Bank", "RBL Bank", "Bandhan Bank",
-            "DCB Bank", "CSB Bank", "Tamilnad Mercantile Bank",
-            "AU Small Finance Bank", "Ujjivan Small Finance Bank",
-            "Equitas Small Finance Bank", "Jana Small Finance Bank",
-            "Suryoday Small Finance Bank", "ESAF Small Finance Bank",
-            "Utkarsh Small Finance Bank", "Capital Small Finance Bank",
-            "Shivalik Small Finance Bank", "Unity Small Finance Bank",
-            "Airtel Payments Bank", "India Post Payments Bank",
-            "Fino Payments Bank", "Jio Payments Bank", "NSDL Payments Bank",
+            "State Bank of India", "Punjab National Bank", "Bank of Baroda", "Canara Bank",
+            "Union Bank of India", "Bank of India", "Indian Bank", "Central Bank of India",
+            "UCO Bank", "Bank of Maharashtra", "Punjab & Sind Bank", "Indian Overseas Bank",
+            "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Mahindra Bank", "IndusInd Bank",
+            "IDFC FIRST Bank", "YES Bank", "Federal Bank", "South Indian Bank", "Karnataka Bank",
+            "Karur Vysya Bank", "City Union Bank", "RBL Bank", "Bandhan Bank", "DCB Bank",
+            "CSB Bank", "Tamilnad Mercantile Bank", "AU Small Finance Bank", "Ujjivan Small Finance Bank",
+            "Equitas Small Finance Bank", "Jana Small Finance Bank", "Suryoday Small Finance Bank",
+            "ESAF Small Finance Bank", "Utkarsh Small Finance Bank", "Capital Small Finance Bank",
+            "Shivalik Small Finance Bank", "Unity Small Finance Bank", "Airtel Payments Bank",
+            "India Post Payments Bank", "Fino Payments Bank", "Jio Payments Bank", "NSDL Payments Bank",
             "Cooperative Bank", "Other Bank / Manual Entry"
         ];
 
-        function bankDatalist() {
-            return `<datalist id="indianBankSuggestions">${INDIAN_BANKS.map(name =>
-                `<option value="${escapeHTML(name)}"></option>`).join("")}</datalist>`;
-        }
+        const bankDatalist = () => `<datalist id="indianBankSuggestions">${INDIAN_BANKS.map(n => `<option value="${escapeHTML(n)}"></option>`).join("")}</datalist>`;
 
         const $ = id => document.getElementById(id);
 
@@ -864,37 +856,54 @@
             return String(value || "Cash").trim() || "Cash";
         }
 
-        function savingsBalance() {
-            return savings.reduce((total, x) => total + (
-                x.type === "deposit" ? Number(x.amount) : -Number(x.amount)
-            ), 0);
+        function transactionDelta(x) {
+            return x.type === "deposit" ? Number(x.amount) : -Number(x.amount);
         }
 
-        function accountBalance(accountName, excludeId = null) {
-            const target = normalizeAccount(accountName);
+        // Every month's opening balance is the previous day's closing balance.
+        // Summing all dated entries makes the carry-forward automatic for every account.
+        function accountBalance(accountName, throughDate = null, excludeId = null) {
+            const account = normalizeAccount(accountName);
             return savings.filter(x =>
-                normalizeAccount(x.account_name) === target &&
+                normalizeAccount(x.account_name) === account &&
+                (!throughDate || String(x.transaction_date) <= String(throughDate)) &&
                 (excludeId === null || String(x.id) !== String(excludeId))
-            ).reduce((total, x) => total + (
-                x.type === "deposit" ? Number(x.amount) : -Number(x.amount)
-            ), 0);
+            ).reduce((total, x) => total + transactionDelta(x), 0);
+        }
+
+        function savingsBalance() {
+            return savings.reduce((total, x) => total + transactionDelta(x), 0);
         }
 
         function getSavingsAccounts() {
-            const accounts = new Set(["Cash"]);
-            savings.forEach(x => accounts.add(normalizeAccount(x.account_name)));
-            return [...accounts].filter(Boolean).sort((a, b) => a.localeCompare(b));
+            return [...new Set(["Cash", ...savings.map(x => normalizeAccount(x.account_name))])]
+                .sort((a, b) => a === "Cash" ? -1 : b === "Cash" ? 1 : a.localeCompare(b));
         }
 
-        function getAccountSummary() {
-            return getSavingsAccounts().map(account => {
-                const records = savings.filter(x => normalizeAccount(x.account_name) === account);
-                const deposited = records.filter(x => x.type === "deposit")
-                    .reduce((total, x) => total + Number(x.amount), 0);
-                const withdrawn = records.filter(x => x.type === "withdrawal")
-                    .reduce((total, x) => total + Number(x.amount), 0);
-                return { account, deposited, withdrawn, balance: deposited - withdrawn };
-            });
+        function currentMonthRange() {
+            const now = new Date();
+            const first = new Date(now.getFullYear(), now.getMonth(), 1);
+            const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+            const previous = new Date(first); previous.setDate(0);
+            return { start: fmt(first), end: fmt(last), previousDay: fmt(previous) };
+        }
+
+        function accountMonthSummary(accountName) {
+            const { start, end, previousDay } = currentMonthRange();
+            const account = normalizeAccount(accountName);
+            const opening = accountBalance(account, previousDay);
+            const monthRecords = savings.filter(x => normalizeAccount(x.account_name) === account &&
+                String(x.transaction_date) >= start && String(x.transaction_date) <= end);
+            const credited = monthRecords.filter(x => x.type === "deposit").reduce((t,x) => t + Number(x.amount), 0);
+            const debited = monthRecords.filter(x => x.type === "withdrawal").reduce((t,x) => t + Number(x.amount), 0);
+            // The opening-balance row is an ordinary savings transaction, so its
+            // existing Edit/Delete actions can safely update the carry-forward chain.
+            const openingEntry = savings
+                .filter(x => normalizeAccount(x.account_name) === account &&
+                    x.type === "deposit" && /^opening balance(?:\b|\s|$)/i.test(String(x.description || "").trim()))
+                .sort((a, b) => String(a.transaction_date).localeCompare(String(b.transaction_date)))[0] || null;
+            return { account, opening, credited, debited, closing: opening + credited - debited, current: accountBalance(account), openingEntryId: openingEntry?.id ?? null };
         }
 
         function loanPaid(id) {
@@ -965,6 +974,16 @@ ${stat("Outstanding Loans", money(totalRemaining()), "Remaining loan amount", "�
 ${stat("Total EMI Paid", money(totalEMIPaid()), "Payments recorded", "✓")}
 ${stat("EMI Remaining", rem, "Installments remaining", "▤")}
 </div>
+${(() => {
+                const accounts = getSavingsAccounts();
+                const bankAccounts = accounts.filter(a => a !== "Cash");
+                return `<div class="panel" style="margin-top:15px">
+<div class="panel-head"><div><h3>Account Balances</h3><small class="muted">Each account is shown separately · Cash is separate from banks</small></div><span class="badge">${bankAccounts.length} Bank ${bankAccounts.length === 1 ? "Account" : "Accounts"}</span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
+${accounts.map(account => `<div style="padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--white)"><small class="muted">${account === "Cash" ? "Cash Balance" : escapeHTML(account)}</small><h2 style="margin:8px 0 0;font-size:21px">${money(accountBalance(account))}</h2></div>`).join("")}
+</div>
+</div>`;
+            })()}
 <div class="cards" style="margin-top:15px">
 ${stat("Weekly Loans", weekly, "Active weekly loans", "W")}
 ${stat("Monthly Loans", monthly, "Active monthly loans", "M")}
@@ -1016,116 +1035,119 @@ ${loans.length ? loans.map(l => {
 
         /* SAVINGS PAGE */
 
+        function addSavingsAccount() {
+            if (!currentUser || !db) return notify("Please login first.");
+            const { previousDay } = currentMonthRange();
+            openModal("Add Another Account", `
+<form id="addAccountForm">
+<div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" maxlength="100" placeholder="Select or type bank / account name" required>${bankDatalist()}</div>
+<div class="field"><label>Opening Balance (₹)</label><input name="amount" type="number" min="0" step=".01" value="0" required></div>
+<div class="field"><label>Balance Effective Date</label><input name="transaction_date" type="date" value="${escapeHTML(previousDay)}" required></div>
+<div class="field"><label>Description</label><input name="description" value="Opening Balance" required></div>
+<button class="primary">Add Account</button>
+</form>`);
+            $("addAccountForm").onsubmit = async e => {
+                e.preventDefault();
+                const d = Object.fromEntries(new FormData(e.target));
+                d.account_name = normalizeAccount(d.account_name);
+                d.type = "deposit";
+                d.amount = Number(d.amount);
+                d.description = String(d.description || "Opening Balance").trim() || "Opening Balance";
+                if (!Number.isFinite(d.amount) || d.amount < 0) return notify("Opening balance cannot be negative.");
+                if (d.account_name.toLowerCase() === "cash") return notify("Cash already exists as a separate account.");
+                if (savings.some(x => normalizeAccount(x.account_name).toLowerCase() === d.account_name.toLowerCase())) {
+                    return notify("This account already exists. Use its Add / Edit option or add a transaction.");
+                }
+                await insert("savings_transactions", d);
+            };
+        }
+
+        function manageOpeningBalance(accountName) {
+            const account = normalizeAccount(accountName);
+            const summary = accountMonthSummary(account);
+
+            // If an opening-balance record already exists, reuse the normal
+            // transaction editor so its date, account and amount remain editable.
+            if (summary.openingEntryId !== null) {
+                return editSavings(summary.openingEntryId);
+            }
+
+            // If there is no opening record yet, Edit opens an add form for the
+            // initial balance. The date defaults to the day before this month.
+            const { previousDay } = currentMonthRange();
+            openModal("Add Opening Balance · " + account, `
+<form id="recordForm">
+<div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" value="${escapeHTML(account)}" maxlength="100" required>${bankDatalist()}</div>
+<div class="field"><label>Opening Balance (₹)</label><input name="amount" type="number" min="0" step=".01" value="0" required></div>
+<div class="field"><label>Balance Effective Date</label><input name="transaction_date" type="date" value="${escapeHTML(previousDay)}" required></div>
+<div class="field"><label>Description</label><input name="description" value="Opening Balance" required></div>
+<button class="primary">Save Opening Balance</button>
+</form>`);
+            $("recordForm").onsubmit = async e => {
+                e.preventDefault();
+                const d = Object.fromEntries(new FormData(e.target));
+                d.account_name = normalizeAccount(d.account_name);
+                d.type = "deposit";
+                d.amount = Number(d.amount);
+                d.description = String(d.description || "Opening Balance").trim() || "Opening Balance";
+                if (!Number.isFinite(d.amount) || d.amount < 0) return notify("Opening balance cannot be negative.");
+                if (savings.some(x => normalizeAccount(x.account_name) === d.account_name &&
+                    x.type === "deposit" && /^opening balance(?:\b|\s|$)/i.test(String(x.description || "").trim()))) {
+                    return notify("An opening balance entry already exists for this account. Edit the existing entry instead.");
+                }
+                await insert("savings_transactions", d);
+            };
+        }
+
         function savingsPage() {
-            const summaries = getAccountSummary();
-            const deposited = summaries.reduce((total, x) => total + x.deposited, 0);
-            const withdrawn = summaries.reduce((total, x) => total + x.withdrawn, 0);
+            const summaries = getSavingsAccounts().map(accountMonthSummary);
+            const totalDeposited = savings.filter(x => x.type === "deposit").reduce((t,x) => t + Number(x.amount), 0);
+            const totalWithdrawn = savings.filter(x => x.type === "withdrawal").reduce((t,x) => t + Number(x.amount), 0);
+            const { start, end } = currentMonthRange();
             return `
-<div class="cards" style="margin-bottom:16px">
-${stat("Total Savings", money(savingsBalance()), "Across all accounts", "₹")}
-${stat("Total Deposited", money(deposited), "All recorded deposits", "+")}
-${stat("Total Withdrawn", money(withdrawn), "All recorded withdrawals", "−")}
-${stat("Bank Accounts", summaries.filter(x => x.account.toLowerCase() !== "cash").length, "Excludes Cash", "▣")}
-${stat("Cash Balance", money(accountBalance("Cash")), "Tracked separately from banks", "₹")}
+<div class="panel">
+<div class="panel-head"><h3>My Savings</h3><button class="primary" onclick="savingModal()">+ Add Transaction</button></div>
+<div class="cards">
+${stat("Current Total Balance", money(savingsBalance()), "All accounts combined", "₹")}
+${stat("Total Deposited", money(totalDeposited), "All recorded credits", "+")}
+${stat("Total Withdrawn", money(totalWithdrawn), "All recorded debits", "−")}
+${stat("Bank Accounts", getSavingsAccounts().filter(a => a !== "Cash").length, "Cash counted separately", "▣")}
 </div>
-<div class="panel" style="margin-bottom:16px">
-<div class="panel-head"><h3>Account-wise Summary</h3><button class="primary" onclick="savingModal()">+ Add Transaction</button></div>
+<div class="panel-head" style="margin-top:22px"><h3>Monthly Carry-Forward · ${escapeHTML(start)} to ${escapeHTML(end)}</h3><button class="primary" onclick="addSavingsAccount()">+ Add Another Account</button></div>
+<p class="muted">Opening balance is carried forward from the previous month's closing balance. Credits add to it; debits subtract from it. New accounts added here will also appear in the transaction account list.</p>
 <div class="table-wrap"><table>
-<tr><th>Account</th><th>Deposited</th><th>Withdrawn</th><th>Current Balance</th></tr>
-${summaries.map(x => `<tr><td>${escapeHTML(x.account)}</td><td>${money(x.deposited)}</td><td>${money(x.withdrawn)}</td><td><b>${money(x.balance)}</b></td></tr>`).join("")}
+<tr><th>Account</th><th>Opening Balance</th><th>Credit (+)</th><th>Debit (−)</th><th>Month Closing</th><th>Current Balance</th><th>Opening Balance Action</th></tr>
+${summaries.map(x => `<tr><td><b>${escapeHTML(x.account)}</b></td><td>${money(x.opening)}</td><td>${money(x.credited)}</td><td>${money(x.debited)}</td><td><b>${money(x.closing)}</b></td><td><b>${money(x.current)}</b></td><td><div class="actions"><button class="secondary" onclick="manageOpeningBalance(decodeURIComponent('${encodeURIComponent(x.account)}'))">${x.openingEntryId !== null ? "Edit Opening" : "Add Opening"}</button>${x.account !== "Cash" ? `<button class="danger" onclick="deleteSavingsAccount(decodeURIComponent('${encodeURIComponent(x.account)}'))">Delete Account</button>` : `<span class="muted">Default account</span>`}</div></td></tr>`).join("") || '<tr><td colspan="7" class="empty">No accounts available.</td></tr>'}
 </table></div>
+<p class="muted" style="margin-top:10px">For a bank balance that existed before you started tracking it, add one Deposit transaction using that bank and the date on which the opening balance applies. Example: 01/12/2026.</p>
 </div>
 <div class="panel">
-<div class="panel-head" style="flex-wrap:wrap;gap:10px"><div><h3>Savings Transactions</h3><span class="muted">${savings.length} records</span></div><div class="actions"><button class="secondary" type="button" onclick="toggleAllSavingsSelection(true)">Select All</button><button class="secondary" type="button" onclick="toggleAllSavingsSelection(false)">Clear Selection</button><button class="primary" type="button" onclick="bulkChangeSavingsAccount()">Change Account for Selected</button></div></div>
+<h3>All Savings Transactions</h3>
 <div class="table-wrap"><table>
-<tr><th><input type="checkbox" id="selectAllSavings" aria-label="Select all savings transactions" onchange="toggleAllSavingsSelection(this.checked)"></th><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Amount</th><th>Action</th></tr>
+<tr><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Amount</th><th>Action</th></tr>
 ${savings.map(x => `
-<tr>
-<td><input type="checkbox" class="savings-row-select" value="${escapeHTML(x.id)}" aria-label="Select transaction"></td>
-<td>${escapeHTML(x.transaction_date)}</td>
-<td>${escapeHTML(normalizeAccount(x.account_name))}</td>
-<td>${escapeHTML(x.description || "-")}</td>
-<td>${escapeHTML(x.type)}</td>
-<td>${money(x.amount)}</td>
-<td><div class="actions">
-<button class="secondary" onclick="editSavings('${escapeHTML(x.id)}')">Edit</button>
-<button class="danger" onclick="deleteSavings('${escapeHTML(x.id)}')">Delete</button>
-</div></td>
-</tr>`).join("") || '<tr><td colspan="7" class="empty">No savings records.</td></tr>'}
-</table></div>
-</div>`;
-        }
-
-        function toggleAllSavingsSelection(checked) {
-            document.querySelectorAll(".savings-row-select").forEach(box => { box.checked = !!checked; });
-            const master = $("selectAllSavings");
-            if (master) master.checked = !!checked;
-        }
-
-        async function bulkChangeSavingsAccount() {
-            if (!currentUser || !db) return notify("Please login first.");
-            const ids = [...document.querySelectorAll(".savings-row-select:checked")].map(box => box.value);
-            if (!ids.length) return notify("Select at least one savings transaction first.");
-
-            openModal("Change Account for Selected Transactions", `
-<form id="bulkSavingsAccountForm">
-<p class="muted">${ids.length} selected transaction(s) will be moved to the account name you choose below.</p>
-<div class="field"><label>New Account / Bank Name</label>
-<input name="account_name" list="indianBankSuggestions" value="" placeholder="e.g. Bank of Baroda or SBI" maxlength="100" required>
-${bankDatalist()}<small class="muted">Choose a bank suggestion or type your own account name.</small></div>
-<div class="actions"><button class="primary" type="submit">Update Selected</button><button class="secondary" type="button" onclick="closeModal()">Cancel</button></div>
-</form>`);
-
-            $("bulkSavingsAccountForm").onsubmit = async e => {
-                e.preventDefault();
-                const form = e.target;
-                const button = form.querySelector('button[type="submit"]');
-                const account_name = normalizeAccount(new FormData(form).get("account_name"));
-                if (!account_name) return notify("Enter an account name.");
-                button.disabled = true;
-                button.textContent = "Updating...";
-                try {
-                    const { data, error } = await db.from("savings_transactions")
-                        .update({ account_name })
-                        .in("id", ids)
-                        .eq("user_id", currentUser.id)
-                        .select("id");
-                    if (error) throw error;
-                    if (!data || !data.length) throw Error("No transactions were updated. Check database permissions.");
-                    closeModal();
-                    notify(`${data.length} transaction(s) updated to ${account_name}.`);
-                    await loadData();
-                } catch (err) {
-                    console.error(err);
-                    notify(err.message || "Unable to update selected transactions.");
-                    button.disabled = false;
-                    button.textContent = "Update Selected";
-                }
-            };
+<tr><td>${escapeHTML(x.transaction_date)}</td><td>${escapeHTML(normalizeAccount(x.account_name))}</td><td>${escapeHTML(x.description || "-")}</td><td>${escapeHTML(x.type)}</td><td>${money(x.amount)}</td>
+<td><div class="actions"><button class="secondary" onclick="editSavings('${escapeHTML(x.id)}')">Edit</button><button class="danger" onclick="deleteSavings('${escapeHTML(x.id)}')">Delete</button></div></td></tr>`).join("") || '<tr><td colspan="6" class="empty">No savings records.</td></tr>'}
+</table></div></div>`;
         }
 
         function savingModal() {
             openModal("Add Savings Transaction", `
 <form id="recordForm">
-<div class="field"><label>Account / Bank Name</label>
-<input name="account_name" list="indianBankSuggestions" value="Cash" placeholder="Select or type bank / account name" maxlength="100" required>
-${bankDatalist()}<small class="muted">Choose a suggestion or type your own account name.</small></div>
-<div class="field"><label>Transaction Type</label>
-<select name="type"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></div>
+<div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" value="Cash" maxlength="100" placeholder="Select or type bank / account name" required>${bankDatalist()}</div>
+<div class="field"><label>Transaction Type</label><select name="type"><option value="deposit">Deposit / Credit (+)</option><option value="withdrawal">Withdrawal / Debit (−)</option></select></div>
 <div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" required></div>
 <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${today()}" required></div>
-<div class="field"><label>Description</label><input name="description" placeholder="Monthly savings"></div>
+<div class="field"><label>Description</label><input name="description" placeholder="Opening balance / Salary / Expense"></div>
 <button class="primary">Save Transaction</button>
 </form>`);
-
             $("recordForm").onsubmit = async e => {
                 e.preventDefault();
                 const d = Object.fromEntries(new FormData(e.target));
                 d.account_name = normalizeAccount(d.account_name);
                 d.amount = Number(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
-                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name))
-                    return notify("Insufficient balance in " + d.account_name + ".");
+                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, d.transaction_date)) return notify("Insufficient balance in the selected account on this date.");
                 await insert("savings_transactions", d);
             };
         }
@@ -1134,41 +1156,67 @@ ${bankDatalist()}<small class="muted">Choose a suggestion or type your own accou
             if (!currentUser || !db) return notify("Please login first.");
             const entry = savings.find(x => String(x.id) === String(id));
             if (!entry) return notify("Savings entry not found.");
-
             openModal("Edit Savings Transaction", `
 <form id="editSavingsForm">
-<div class="field"><label>Account / Bank Name</label>
-<input name="account_name" list="indianBankSuggestions" value="${escapeHTML(normalizeAccount(entry.account_name))}" placeholder="Select or type bank / account name" maxlength="100" required>
-${bankDatalist()}<small class="muted">You can change the account for this transaction.</small></div>
-<div class="field"><label>Transaction Type</label>
-<select name="type"><option value="deposit" ${entry.type === "deposit" ? "selected" : ""}>Deposit</option><option value="withdrawal" ${entry.type === "withdrawal" ? "selected" : ""}>Withdrawal</option></select></div>
+<div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" value="${escapeHTML(normalizeAccount(entry.account_name))}" maxlength="100" required>${bankDatalist()}</div>
+<div class="field"><label>Transaction Type</label><select name="type"><option value="deposit" ${entry.type === "deposit" ? "selected" : ""}>Deposit / Credit (+)</option><option value="withdrawal" ${entry.type === "withdrawal" ? "selected" : ""}>Withdrawal / Debit (−)</option></select></div>
 <div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" value="${Number(entry.amount)}" required></div>
 <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${escapeHTML(entry.transaction_date)}" required></div>
 <div class="field"><label>Description</label><input name="description" value="${escapeHTML(entry.description || "")}" placeholder="Description"></div>
-<button class="primary">Update Transaction</button>
-</form>`);
-
+<button class="primary">Update Transaction</button></form>`);
             $("editSavingsForm").onsubmit = async e => {
                 e.preventDefault();
                 const f = e.target, b = f.querySelector("button.primary");
                 const d = Object.fromEntries(new FormData(f));
-                d.account_name = normalizeAccount(d.account_name);
-                d.amount = Number(d.amount);
+                d.account_name = normalizeAccount(d.account_name); d.amount = Number(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
-                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, id))
-                    return notify("Insufficient balance in " + d.account_name + ".");
+                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, d.transaction_date, id)) return notify("Insufficient balance in the selected account on this date.");
                 b.disabled = true; b.textContent = "Updating...";
                 try {
-                    const { data, error } = await db.from("savings_transactions")
-                        .update(d).eq("id", id).eq("user_id", currentUser.id).select("id");
+                    const { data, error } = await db.from("savings_transactions").update(d).eq("id", id).eq("user_id", currentUser.id).select("id");
                     if (error) throw error;
                     if (!data || !data.length) throw Error("Transaction not updated. Check database permissions.");
-                    closeModal(); notify("Savings transaction updated successfully."); await loadData();
-                } catch (err) {
-                    console.error(err); notify(err.message || "Unable to update transaction.");
-                    b.disabled = false; b.textContent = "Update Transaction";
-                }
+                    closeModal(); notify("Savings transaction updated successfully. Account balances recalculated."); await loadData();
+                } catch (err) { console.error(err); notify(err.message || "Unable to update transaction."); b.disabled = false; b.textContent = "Update Transaction"; }
             };
+        }
+
+        async function deleteSavingsAccount(accountName) {
+            if (!currentUser || !db) return notify("Please login first.");
+            const account = normalizeAccount(accountName);
+            if (account.toLowerCase() === "cash") return notify("Cash is the default account and cannot be deleted.");
+
+            const records = savings.filter(x => normalizeAccount(x.account_name).toLowerCase() === account.toLowerCase());
+            if (!records.length) return notify("Account not found.");
+
+            const hasTransactions = records.some(x => !(
+                x.type === "deposit" && /^opening balance(?:\b|\s|$)/i.test(String(x.description || "").trim())
+            ));
+            const warning = hasTransactions
+                ? `
+
+WARNING: This account has ${records.length} recorded entries, including transactions. Deleting it will permanently delete ALL its opening-balance and transaction records. This cannot be undone.`
+                : `
+
+Its opening-balance record will also be permanently deleted. This cannot be undone.`;
+            if (!confirm(`Delete account \"${account}\"?` + warning)) return;
+
+            try {
+                const ids = records.map(x => x.id);
+                const { data, error } = await db.from("savings_transactions").delete()
+                    .in("id", ids).eq("user_id", currentUser.id).select("id");
+                if (error) throw error;
+                if (!data || data.length !== ids.length) {
+                    notify("Account deletion may be incomplete. Refresh and check the account records.");
+                    await loadData();
+                    return;
+                }
+                notify(`Account ${account} and its ${data.length} record(s) deleted.`);
+                await loadData();
+            } catch (err) {
+                console.error(err);
+                notify(err.message || "Unable to delete account.");
+            }
         }
 
         async function deleteSavings(id) {
@@ -1747,7 +1795,7 @@ ${providerSections || '<div class="panel empty">No payments recorded.</div>'}
             const rows = [
                 ...savings.map(x => ({
                     id: x.id, table: "savings", date: x.transaction_date,
-                    type: x.type, desc: normalizeAccount(x.account_name) + " · " + (x.description || "-"), amount: x.amount
+                    type: x.type, desc: `${normalizeAccount(x.account_name)} · ${x.description || "-"}`, amount: x.amount
                 })),
                 ...payments.map(x => ({
                     id: x.id, table: "payment", date: x.payment_date,
