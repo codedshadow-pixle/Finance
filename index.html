@@ -8,6 +8,7 @@
     <link rel="icon"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233867e8'/%3E%3Ctext x='50%25' y='55%25' font-size='40' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='Arial' font-weight='bold'%3EM%3C/text%3E%3C/svg%3E">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <style>
         :root {
@@ -312,9 +313,68 @@
             border-radius: 15px
         }
 
-        .modal h2 {
-            margin-top: 0
+        /* Bulk entry uses the full available screen so long statements and rows are easy to review. */
+        .modal-bg.modal-bg-fullscreen {
+            padding: 0;
+            place-items: stretch;
         }
+
+        .modal.modal-fullscreen {
+            width: 100vw;
+            max-width: none;
+            height: 100vh;
+            max-height: 100vh;
+            border-radius: 0;
+            padding: clamp(16px, 2.5vw, 34px);
+        }
+
+        .bulk-rows-scroll {
+            width: 100%;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .bulk-rows-scroll .bulk-row {
+            min-width: 850px;
+        }
+
+        @media (max-width: 640px) {
+            .modal.modal-fullscreen { padding: 14px; }
+            .bulk-rows-scroll .bulk-row { min-width: 760px; }
+        }
+
+        .modal h2 {
+            margin: 0;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            position: sticky;
+            top: -1px;
+            z-index: 5;
+            background: #fff;
+            padding: 0 0 12px;
+            margin: 0 0 8px;
+        }
+
+        .modal-close-x {
+            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            border: 0;
+            border-radius: 50%;
+            background: #f1f3f5;
+            color: #263244;
+            font-size: 27px;
+            line-height: 1;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+        }
+        .modal-close-x:hover { background: #e2e6ea; }
 
         .empty {
             text-align: center;
@@ -533,7 +593,12 @@
                 gap: 5px
             }
         }
-    </style>
+    
+        @media (max-width: 760px) {
+            .bulk-row { grid-template-columns: 1fr 1fr !important; }
+            .bulk-row .field:nth-child(5) { grid-column: 1 / -1; }
+        }
+</style>
 </head>
 
 <body>
@@ -1106,7 +1171,7 @@ ${loans.length ? loans.map(l => {
             const { start, end } = currentMonthRange();
             return `
 <div class="panel">
-<div class="panel-head"><h3>My Savings</h3><button class="primary" onclick="savingModal()">+ Add Transaction</button></div>
+<div class="panel-head"><h3>My Savings</h3><div class="actions"><button class="secondary" onclick="bulkSavingsModal()">+ Bulk Entry</button><button class="primary" onclick="savingModal()">+ Add Transaction</button></div></div>
 <div class="cards">
 ${stat("Current Total Balance", money(savingsBalance()), "All accounts combined", "₹")}
 ${stat("Total Deposited", money(totalDeposited), "All recorded credits", "+")}
@@ -1129,6 +1194,201 @@ ${savings.map(x => `
 <tr><td>${escapeHTML(x.transaction_date)}</td><td>${escapeHTML(normalizeAccount(x.account_name))}</td><td>${escapeHTML(x.description || "-")}</td><td>${escapeHTML(x.type)}</td><td>${money(x.amount)}</td>
 <td><div class="actions"><button class="secondary" onclick="editSavings('${escapeHTML(x.id)}')">Edit</button><button class="danger" onclick="deleteSavings('${escapeHTML(x.id)}')">Delete</button></div></td></tr>`).join("") || '<tr><td colspan="6" class="empty">No savings records.</td></tr>'}
 </table></div></div>`;
+        }
+
+        function bulkSavingsModal() {
+            const accountOptions = getSavingsAccounts().map(a => `<option value="${escapeHTML(a)}"></option>`).join("");
+            const rowHTML = () => `
+<div class="bulk-row" style="display:grid;grid-template-columns:1fr 1.25fr 1.25fr 1.4fr auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid #e5e7eb">
+<div class="field"><label>Date / तारीख</label><input type="date" name="transaction_date" value="${today()}" required></div>
+<div class="field"><label>Account / खाता</label><input name="account_name" list="bulkAccountSuggestions" value="" maxlength="100" placeholder="Select account / खाता चुनें" required></div>
+<div class="field"><label>Detected transaction / पहचाना गया लेन-देन</label><input class="bulk-detected-summary" type="text" value="Import PDF/CSV to detect credit/debit and amount" readonly><input type="hidden" name="type" value=""><input type="hidden" name="amount" value=""></div>
+<div class="field"><label>Description / विवरण (optional)</label><input name="description" maxlength="200" placeholder="Description (optional)"></div>
+<button type="button" class="danger" onclick="this.closest('.bulk-row').remove()" title="Remove row">×</button>
+</div>`;
+            openModal("Bulk Transaction Entry", `
+<p class="muted"><b>Hinglish:</b> Ek saath multiple Credit aur Debit entries add karein. Har row ke liye account manually choose karein; ek hi save mein different bank accounts ki entries add ho sakti hain. Existing accounts suggestions mein milenge, ya aap naya account name type kar sakte hain. Sirf transaction details li jaati hain—account number, mobile number, IFSC ya personal banking details nahi.</p>
+<p class="muted"><b>English:</b> Add multiple credit and debit transactions together. Select an account manually for each row; one bulk save can include transactions from different accounts. Existing accounts appear as suggestions, and you can type a new account name. Only transaction details are collected—no account number, mobile number, IFSC or other personal banking details.</p>
+<datalist id="bulkAccountSuggestions">${getSavingsAccounts().map(a => `<option value="${escapeHTML(a)}"></option>`).join("")}${INDIAN_BANKS.map(a => `<option value="${escapeHTML(a)}"></option>`).join("")}</datalist>
+<div class="panel" style="padding:12px;margin:12px 0;background:#f8faff;border:1px solid #dce5ff">
+<strong>Import Bank Statement (PDF / CSV)</strong>
+<p class="muted" style="margin:6px 0 10px"><b>Hinglish:</b> Unprotected PDF ya CSV statement choose karein. Transactions editable rows mein aayengi; save karne se pehle har row ka account select karein.</p>
+<p class="muted" style="margin:6px 0 10px"><b>English:</b> Choose an unprotected PDF or CSV statement. Transactions will be extracted into editable rows; select the account separately for each row before saving.</p>
+<div class="field"><label>Statement file</label><input id="bulkStatementFile" type="file" accept=".pdf,.csv,text/csv,application/pdf"></div>
+<button type="button" class="secondary" onclick="importBulkStatement()">Import Statement</button>
+<p class="muted" id="bulkImportStatus" style="margin:8px 0 0"><b>Hinglish:</b> Password-protected PDF yahan open nahi hogi. Bank ke official method se apne device par unlock karke unlocked copy upload karein. Password na maanga jaata hai, na save hota hai.</p>
+<p class="muted"><b>English:</b> Password-protected PDFs cannot be opened here. Unlock the file using your bank's official method on your device, then select the unlocked copy. No password is requested or stored.</p>
+</div>
+<div style="display:flex;justify-content:flex-end;margin:10px 0"><button type="button" class="secondary" onclick="addBulkSavingsRow()">+ Add Row</button></div>
+<form id="bulkSavingsForm">
+<div class="bulk-rows-scroll"><div id="bulkSavingsRows">${rowHTML()}${rowHTML()}${rowHTML()}</div></div>
+<button class="primary" type="submit" style="margin-top:16px">Save All Transactions</button>
+</form>`);
+            window.addBulkSavingsRow = () => { $("bulkSavingsRows").insertAdjacentHTML("beforeend", rowHTML()); };
+            window.importBulkStatement = async () => {
+                const file = $("bulkStatementFile")?.files?.[0];
+                const status = $("bulkImportStatus");
+                if (!file) return notify("Choose a PDF or CSV statement first.");
+                status.textContent = "Reading statement locally...";
+                try {
+                    let records = [];
+                    if (/\.csv$/i.test(file.name) || file.type === "text/csv") {
+                        const csvText = await file.text();
+                        records = parseStatementCSV(csvText);
+                    } else if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
+                        records = await parseStatementPDF(file);
+                    } else {
+                        throw new Error("Unsupported file. Please choose a PDF or CSV statement.");
+                    }
+                    if (!records.length) throw new Error("No transactions could be recognised. Try CSV, or enter the transactions manually.");
+                    const container = $("bulkSavingsRows");
+                    container.innerHTML = "";
+                    for (const record of records) {
+                        container.insertAdjacentHTML("beforeend", rowHTML());
+                        const row = container.lastElementChild;
+                        row.querySelector('[name="transaction_date"]').value = record.date || today();
+                        row.querySelector('[name="account_name"]').value = "";
+                        row.querySelector('[name="type"]').value = record.type;
+                        row.querySelector('[name="amount"]').value = record.amount;
+                        row.querySelector('.bulk-detected-summary').value = `${record.type === "deposit" ? "Credit (+)" : "Debit (−)"} · ₹${Number(record.amount).toLocaleString("en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                        row.querySelector('[name="description"]').value = (record.description || "Imported statement transaction").slice(0, 200);
+                    }
+                    status.textContent = `${records.length} transaction(s) extracted. Review every row and manually select its account before saving.`;
+                    notify(`${records.length} transaction(s) imported for review.`);
+                } catch (err) {
+                    console.error("Statement import:", err);
+                    const msg = /password|encrypted|passwordexception/i.test(String(err?.name) + " " + String(err?.message))
+                        ? "This PDF is password-protected. Unlock it using your bank's official method on your device, then upload the unlocked copy. MoneyTrack does not ask for or store the PDF password."
+                        : (err.message || "Unable to read this statement.");
+                    status.textContent = msg;
+                    notify(msg);
+                }
+            };
+
+            $("bulkSavingsForm").onsubmit = async e => {
+                e.preventDefault();
+                const rows = [...$("bulkSavingsRows").querySelectorAll(".bulk-row")];
+                if (!rows.length) return notify("Add at least one transaction.");
+                const entries = rows.map((row, index) => {
+                    // Read only the transaction controls in this row.
+                    const value = name => row.querySelector(`[name="${name}"]`).value;
+                    return {
+                        transaction_date: value("transaction_date"),
+                        account_name: normalizeAccount(value("account_name")),
+                        type: value("type"), amount: Number(value("amount")),
+                        description: String(value("description") || "").trim() || null,
+                        _row: index
+                    };
+                });
+                for (const x of entries) {
+                    if (!x.transaction_date || !x.account_name || !["deposit", "withdrawal"].includes(x.type) || !Number.isFinite(x.amount) || x.amount <= 0) return notify("Import a PDF/CSV statement first, then choose an account for every detected transaction.");
+                }
+                const ordered = [...entries].sort((a,b) => a.transaction_date.localeCompare(b.transaction_date) || a._row-b._row);
+                const pending = [];
+                for (const x of ordered) {
+                    const priorPending = pending.filter(p => p.account_name.toLowerCase() === x.account_name.toLowerCase() && p.transaction_date <= x.transaction_date).reduce((t,p) => t + transactionDelta(p), 0);
+                    const available = accountBalance(x.account_name, x.transaction_date) + priorPending;
+                    if (x.type === "withdrawal" && x.amount > available) return notify(`Insufficient balance for ${x.account_name} on ${x.transaction_date}. Check the debit amount or earlier credits.`);
+                    pending.push(x);
+                }
+                const saveButton = e.target.querySelector("button[type='submit']");
+                saveButton.disabled = true; saveButton.textContent = "Saving...";
+                try {
+                    const payload = entries.map(({_row, ...x}) => ({...x, user_id: currentUser.id}));
+                    const { error } = await db.from("savings_transactions").insert(payload);
+                    if (error) throw error;
+                    closeModal(); notify(`${payload.length} transaction(s) saved successfully.`); await loadData();
+                } catch (err) {
+                    console.error(err); notify(err.message || "Unable to save bulk transactions.");
+                    saveButton.disabled = false; saveButton.textContent = "Save All Transactions";
+                }
+            };
+        }
+
+        function parseStatementCSV(text) {
+            const rows = [];
+            const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter(x => x.trim());
+            const parseLine = line => {
+                const out = []; let cell = "", quoted = false;
+                for (let i = 0; i < line.length; i++) {
+                    const ch = line[i];
+                    if (ch === '"' && line[i + 1] === '"' && quoted) { cell += '"'; i++; }
+                    else if (ch === '"') quoted = !quoted;
+                    else if (ch === "," && !quoted) { out.push(cell.trim()); cell = ""; }
+                    else cell += ch;
+                }
+                out.push(cell.trim()); return out;
+            };
+            const matrix = lines.map(parseLine);
+            const norm = v => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
+            const headerIndex = matrix.findIndex(r => r.some(c => /date|transaction|debit|credit|withdraw|deposit|amount/i.test(c)));
+            if (headerIndex < 0) throw new Error("CSV headings were not recognised. Include Date and Debit/Credit or Amount columns.");
+            const headers = matrix[headerIndex].map(norm);
+            const find = patterns => headers.findIndex(h => patterns.some(p => h.includes(p)));
+            const di = find(["transactiondate", "valuedate", "date"]);
+            const debitI = find(["debit", "withdrawal", "withdrawals"]);
+            const creditI = find(["credit", "deposit", "deposits"]);
+            const amountI = find(["amount", "transactionamount"]);
+            const typeI = find(["type", "transactiontype", "drcr"]);
+            const descI = find(["description", "narration", "particulars", "remarks"]);
+            if (di < 0 || (debitI < 0 && creditI < 0 && amountI < 0)) throw new Error("CSV needs a date column and debit/credit or amount column.");
+            const dateValue = raw => {
+                const v = String(raw || "").trim();
+                let m = v.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);
+                if (m) { let y = Number(m[3]); if (y < 100) y += 2000; return `${y}-${String(m[2]).padStart(2,"0")}-${String(m[1]).padStart(2,"0")}`; }
+                m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : "";
+            };
+            const result = [];
+            for (const r of matrix.slice(headerIndex + 1)) {
+                const date = dateValue(r[di]); if (!date) continue;
+                const debit = debitI >= 0 ? Number(String(r[debitI] || "").replace(/[,₹ ]/g, "")) || 0 : 0;
+                const credit = creditI >= 0 ? Number(String(r[creditI] || "").replace(/[,₹ ]/g, "")) || 0 : 0;
+                let type, amount;
+                if (debitI >= 0 || creditI >= 0) { if (credit > 0) { type = "deposit"; amount = credit; } else if (debit > 0) { type = "withdrawal"; amount = debit; } }
+                else { amount = Number(String(r[amountI] || "").replace(/[,₹ ]/g, "")); const marker = typeI >= 0 ? String(r[typeI] || "").toLowerCase() : ""; type = /dr|debit|withdraw/.test(marker) ? "withdrawal" : "deposit"; }
+                if (type && Number.isFinite(amount) && amount > 0) result.push({ date, type, amount, description: descI >= 0 ? r[descI] : "Imported CSV" });
+            }
+            return result;
+        }
+
+        async function parseStatementPDF(file) {
+            if (!window.pdfjsLib) throw new Error("PDF reader could not load. Check your internet connection, or import a CSV statement instead.");
+            pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            const data = await file.arrayBuffer();
+            let pdf;
+            try { pdf = await pdfjsLib.getDocument({ data }).promise; }
+            catch (e) { if (e?.name === "PasswordException" || /password|encrypted/i.test(e?.message || "")) throw new Error("Password-protected PDF"); throw e; }
+            const records = [];
+            const dateRe = /(?:^|\s)(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{4}-\d{2}-\d{2})(?=\s|$)/;
+            for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+                const page = await pdf.getPage(pageNo);
+                const content = await page.getTextContent();
+                const lines = new Map();
+                for (const item of content.items) {
+                    const y = Math.round(item.transform[5]);
+                    if (!lines.has(y)) lines.set(y, []);
+                    lines.get(y).push({ x: item.transform[4], text: item.str });
+                }
+                const ordered = [...lines.entries()].sort((a,b) => b[0]-a[0]);
+                for (const [, items] of ordered) {
+                    const line = items.sort((a,b) => a.x-b.x).map(x => x.text).join(" ").replace(/\s+/g," ").trim();
+                    const dm = line.match(dateRe); if (!dm) continue;
+                    const rawDate = dm[1];
+                    let date = rawDate;
+                    if (!/^\d{4}-/.test(rawDate)) { const [d,m,y] = rawDate.split(/[\/-]/); date = `${Number(y) < 100 ? 2000 + Number(y) : y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`; }
+                    const tail = line.slice(dm.index + dm[0].length);
+                    const nums = [...tail.matchAll(/(?:₹|INR)?\s*([\d,]+\.\d{2})/g)].map(m => Number(m[1].replace(/,/g,""))).filter(n => Number.isFinite(n));
+                    if (!nums.length) continue;
+                    const upper = line.toUpperCase();
+                    let type, amount;
+                    if (/\b(CR|CREDIT)\b/.test(upper)) { type = "deposit"; amount = nums[0]; }
+                    else if (/\b(DR|DEBIT)\b/.test(upper)) { type = "withdrawal"; amount = nums[0]; }
+                    else if (nums.length >= 2) { type = "withdrawal"; amount = nums[0]; }
+                    else continue;
+                    if (amount > 0) records.push({ date, type, amount, description: line.slice(dm.index + dm[0].length).slice(0,200) });
+                }
+            }
+            return records;
         }
 
         function savingModal() {
@@ -1844,13 +2104,30 @@ ${rows.map(x => `
 
         function openModal(title, html) {
             $("modalRoot").innerHTML = `
-<div class="modal-bg" id="modalBg">
-<div class="modal">
+<div class="modal-bg ${title === "Bulk Transaction Entry" ? "modal-bg-fullscreen" : ""}" id="modalBg">
+<div class="modal ${title === "Bulk Transaction Entry" ? "modal-fullscreen" : ""}">
+<div class="modal-header">
 <h2>${escapeHTML(title)}</h2>
+<button type="button" class="modal-close-x" onclick="closeModal()" aria-label="Close" title="Close">×</button>
+</div>
 ${html}
-<button type="button" class="secondary" onclick="closeModal()">Cancel</button>
 </div>
 </div>`;
+            // Pressing Enter in a regular form field submits the active form.
+            // Keep Enter's normal behavior for textareas, selects, file inputs and buttons.
+            const modalRoot = $("modalRoot");
+            modalRoot.onkeydown = event => {
+                if (event.key !== "Enter" || event.isComposing) return;
+                const target = event.target;
+                if (!target || target.tagName === "TEXTAREA" || target.tagName === "SELECT" ||
+                    target.type === "file" || target.type === "button" || target.type === "submit" ||
+                    target.type === "checkbox" || target.type === "radio") return;
+                const form = target.closest("form");
+                if (!form) return;
+                event.preventDefault();
+                if (typeof form.requestSubmit === "function") form.requestSubmit();
+                else form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+            };
         }
 
         function closeModal() {
