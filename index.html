@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -23,7 +22,9 @@
             --border: #e7ebf2
         }
 
-        * { box-sizing: border-box }
+        * {
+            box-sizing: border-box
+        }
 
         body {
             margin: 0;
@@ -32,9 +33,19 @@
             font-family: Arial, sans-serif
         }
 
-        button, input, select { font: inherit }
-        button { cursor: pointer }
-        .hidden { display: none !important }
+        button,
+        input,
+        select {
+            font: inherit
+        }
+
+        button {
+            cursor: pointer
+        }
+
+        .hidden {
+            display: none !important
+        }
 
         .primary {
             background: var(--blue);
@@ -61,9 +72,13 @@
             border-radius: 9px
         }
 
-        button:disabled { opacity: .5; cursor: not-allowed }
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed
+        }
 
-        input, select {
+        input,
+        select {
             width: 100%;
             padding: 11px;
             border: 1px solid var(--border);
@@ -72,7 +87,10 @@
             background: #fff
         }
 
-        input:focus, select:focus { border-color: var(--blue) }
+        input:focus,
+        select:focus {
+            border-color: var(--blue)
+        }
 
         .auth {
             min-height: 100vh;
@@ -106,8 +124,13 @@
             border-radius: 11px
         }
 
-        .auth h1 { margin-top: 30px }
-        .field { margin: 15px 0 }
+        .auth h1 {
+            margin-top: 30px
+        }
+
+        .field {
+            margin: 15px 0
+        }
 
         .field label {
             display: block;
@@ -135,7 +158,9 @@
             padding: 25px 17px
         }
 
-        .sidebar .logo { margin-bottom: 35px }
+        .sidebar .logo {
+            margin-bottom: 35px
+        }
 
         .nav button {
             display: block;
@@ -150,7 +175,8 @@
             font-weight: bold
         }
 
-        .nav button.active, .nav button:hover {
+        .nav button.active,
+        .nav button:hover {
             background: var(--blue-light);
             color: var(--blue)
         }
@@ -169,8 +195,14 @@
             gap: 15px
         }
 
-        .header h1 { margin: 0; font-size: 27px }
-        .muted { color: var(--muted) }
+        .header h1 {
+            margin: 0;
+            font-size: 27px
+        }
+
+        .muted {
+            color: var(--muted)
+        }
 
         .cards {
             display: grid;
@@ -178,7 +210,8 @@
             gap: 15px
         }
 
-        .card, .panel {
+        .card,
+        .panel {
             background: #fff;
             border: 1px solid var(--border);
             border-radius: 14px;
@@ -191,7 +224,9 @@
             overflow-wrap: anywhere
         }
 
-        .card small { color: var(--muted) }
+        .card small {
+            color: var(--muted)
+        }
 
         .card-icon {
             width: 38px;
@@ -205,7 +240,9 @@
             margin-bottom: 13px
         }
 
-        .panel { margin-top: 20px }
+        .panel {
+            margin-top: 20px
+        }
 
         .panel-head {
             display: flex;
@@ -215,7 +252,9 @@
             margin-bottom: 15px
         }
 
-        .panel h3 { margin: 0 }
+        .panel h3 {
+            margin: 0
+        }
 
         table {
             width: 100%;
@@ -223,15 +262,21 @@
             min-width: 650px
         }
 
-        th, td {
+        th,
+        td {
             text-align: left;
             padding: 13px 10px;
             border-bottom: 1px solid var(--border);
             font-size: 13px
         }
 
-        th { color: var(--muted) }
-        .table-wrap { overflow-x: auto }
+        th {
+            color: var(--muted)
+        }
+
+        .table-wrap {
+            overflow-x: auto
+        }
 
         .progress {
             height: 9px;
@@ -267,8 +312,15 @@
             border-radius: 15px
         }
 
-        .modal h2 { margin-top: 0 }
-        .empty { text-align: center; color: var(--muted); padding: 25px }
+        .modal h2 {
+            margin-top: 0
+        }
+
+        .empty {
+            text-align: center;
+            color: var(--muted);
+            padding: 25px
+        }
 
         .toast {
             position: fixed;
@@ -283,10 +335,24 @@
             overflow-wrap: anywhere
         }
 
-        .password-row { display: flex; gap: 8px }
-        .password-row input { flex: 1 }
-        .password-row button { white-space: nowrap }
-        .actions { display: flex; flex-wrap: wrap; gap: 8px }
+        .password-row {
+            display: flex;
+            gap: 8px
+        }
+
+        .password-row input {
+            flex: 1
+        }
+
+        .password-row button {
+            white-space: nowrap
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px
+        }
 
         .profile-button {
             display: flex;
@@ -310,9 +376,12 @@
             font-weight: bold
         }
 
-        .profile-info { min-width: 0 }
+        .profile-info {
+            min-width: 0
+        }
 
-        .profile-info b, .profile-info small {
+        .profile-info b,
+        .profile-info small {
             display: block;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -362,8 +431,13 @@
             border-radius: 5px 5px 0 0
         }
 
-        .chart-bar.income { background: var(--green) }
-        .chart-bar.expense { background: var(--red) }
+        .chart-bar.income {
+            background: var(--green)
+        }
+
+        .chart-bar.expense {
+            background: var(--red)
+        }
 
         .chart-column small {
             font-size: 11px;
@@ -399,7 +473,9 @@
         }
 
         @media(max-width:1100px) {
-            .cards { grid-template-columns: repeat(2, 1fr) }
+            .cards {
+                grid-template-columns: repeat(2, 1fr)
+            }
         }
 
         @media(max-width:700px) {
@@ -410,7 +486,9 @@
                 padding: 15px
             }
 
-            .sidebar .logo { margin-bottom: 12px }
+            .sidebar .logo {
+                margin-bottom: 12px
+            }
 
             .nav {
                 display: flex;
@@ -424,174 +502,37 @@
                 margin: 0
             }
 
-            .main { margin: 0; padding: 17px }
+            .main {
+                margin: 0;
+                padding: 17px
+            }
 
             .header {
                 align-items: flex-start;
                 flex-direction: column
             }
 
-            .cards { gap: 9px }
-            .card { padding: 13px }
-            .card h2 { font-size: 19px }
+            .cards {
+                gap: 9px
+            }
 
-            .profile-info b, .profile-info small { max-width: 210px }
-            .chart { gap: 5px }
+            .card {
+                padding: 13px
+            }
+
+            .card h2 {
+                font-size: 19px
+            }
+
+            .profile-info b,
+            .profile-info small {
+                max-width: 210px
+            }
+
+            .chart {
+                gap: 5px
+            }
         }
-        /* RESPONSIVE LAYOUT UPGRADE */
-html {
-    scroll-behavior: smooth;
-}
-
-body {
-    overflow-x: hidden;
-}
-
-.main {
-    width: calc(100% - 245px);
-    min-width: 0;
-}
-
-.cards,
-.card,
-.panel {
-    min-width: 0;
-}
-
-.table-wrap {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-input,
-select,
-button {
-    min-height: 42px;
-}
-
-.actions button {
-    min-height: 38px;
-}
-
-@media (min-width: 701px) and (max-width: 1100px) {
-    .sidebar {
-        width: 210px;
-    }
-
-    .main {
-        margin-left: 210px;
-        width: calc(100% - 210px);
-        padding: 22px;
-    }
-
-    .cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 700px) {
-    .sidebar {
-        position: relative;
-        width: 100%;
-        height: auto;
-        padding: 15px;
-    }
-
-    .sidebar .logo {
-        margin-bottom: 12px;
-    }
-
-    .nav {
-        display: flex;
-        overflow-x: auto;
-        gap: 5px;
-        padding-bottom: 5px;
-        scrollbar-width: thin;
-    }
-
-    .nav button {
-        flex: 0 0 auto;
-        width: auto;
-        white-space: nowrap;
-        margin: 0;
-    }
-
-    .sidebar > div:last-child {
-        display: none;
-    }
-
-    .main {
-        margin: 0;
-        width: 100%;
-        padding: 15px;
-    }
-
-    .header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .header h1 {
-        font-size: 23px;
-    }
-
-    .cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 9px;
-    }
-
-    .card {
-        padding: 13px;
-    }
-
-    .card h2 {
-        font-size: 19px;
-    }
-
-    .panel {
-        padding: 15px;
-    }
-
-    .panel-head {
-        align-items: flex-start;
-        flex-wrap: wrap;
-    }
-
-    .modal {
-        padding: 18px;
-        max-height: 88vh;
-    }
-
-    .profile-info b,
-    .profile-info small {
-        max-width: 210px;
-    }
-
-    .chart {
-        min-width: 0;
-        gap: 5px;
-    }
-
-    .actions {
-        gap: 6px;
-    }
-
-    .auth-box {
-        padding: 22px;
-    }
-}
-
-@media (max-width: 380px) {
-    .cards {
-        grid-template-columns: 1fr;
-    }
-
-    .profile-button {
-        max-width: 100%;
-    }
-}
     </style>
 </head>
 
@@ -647,7 +588,8 @@ button {
                     <label>Confirm New Password</label>
                     <div class="password-row">
                         <input id="confirmPassword" type="password" minlength="8" required>
-                        <button type="button" class="secondary" onclick="toggleField('confirmPassword',this)">Show</button>
+                        <button type="button" class="secondary"
+                            onclick="toggleField('confirmPassword',this)">Show</button>
                     </div>
                 </div>
                 <button class="primary" style="width:100%" id="resetButton">Update Password</button>
@@ -699,6 +641,31 @@ button {
 
         let db = null, currentUser = null, isRegister = false, currentPage = "dashboard";
         let savings = [], loans = [], payments = [], recoveryMode = false;
+
+        // Common Indian banks. The input also accepts any manually typed account name.
+        const INDIAN_BANKS = [
+            "State Bank of India", "Punjab National Bank", "Bank of Baroda",
+            "Canara Bank", "Union Bank of India", "Bank of India", "Indian Bank",
+            "Central Bank of India", "UCO Bank", "Bank of Maharashtra",
+            "Punjab & Sind Bank", "Indian Overseas Bank", "HDFC Bank", "ICICI Bank",
+            "Axis Bank", "Kotak Mahindra Bank", "IndusInd Bank", "IDFC FIRST Bank",
+            "YES Bank", "Federal Bank", "South Indian Bank", "Karnataka Bank",
+            "Karur Vysya Bank", "City Union Bank", "RBL Bank", "Bandhan Bank",
+            "DCB Bank", "CSB Bank", "Tamilnad Mercantile Bank",
+            "AU Small Finance Bank", "Ujjivan Small Finance Bank",
+            "Equitas Small Finance Bank", "Jana Small Finance Bank",
+            "Suryoday Small Finance Bank", "ESAF Small Finance Bank",
+            "Utkarsh Small Finance Bank", "Capital Small Finance Bank",
+            "Shivalik Small Finance Bank", "Unity Small Finance Bank",
+            "Airtel Payments Bank", "India Post Payments Bank",
+            "Fino Payments Bank", "Jio Payments Bank", "NSDL Payments Bank",
+            "Cooperative Bank", "Other Bank / Manual Entry"
+        ];
+
+        function bankDatalist() {
+            return `<datalist id="indianBankSuggestions">${INDIAN_BANKS.map(name =>
+                `<option value="${escapeHTML(name)}"></option>`).join("")}</datalist>`;
+        }
 
         const $ = id => document.getElementById(id);
 
@@ -893,8 +860,41 @@ button {
 
         function frequencyLabel(l) { return frequency(l) === "weekly" ? "Weekly" : "Monthly"; }
 
+        function normalizeAccount(value) {
+            return String(value || "Cash").trim() || "Cash";
+        }
+
         function savingsBalance() {
-            return savings.reduce((t, x) => t + (x.type === "deposit" ? Number(x.amount) : -Number(x.amount)), 0);
+            return savings.reduce((total, x) => total + (
+                x.type === "deposit" ? Number(x.amount) : -Number(x.amount)
+            ), 0);
+        }
+
+        function accountBalance(accountName, excludeId = null) {
+            const target = normalizeAccount(accountName);
+            return savings.filter(x =>
+                normalizeAccount(x.account_name) === target &&
+                (excludeId === null || String(x.id) !== String(excludeId))
+            ).reduce((total, x) => total + (
+                x.type === "deposit" ? Number(x.amount) : -Number(x.amount)
+            ), 0);
+        }
+
+        function getSavingsAccounts() {
+            const accounts = new Set(["Cash"]);
+            savings.forEach(x => accounts.add(normalizeAccount(x.account_name)));
+            return [...accounts].filter(Boolean).sort((a, b) => a.localeCompare(b));
+        }
+
+        function getAccountSummary() {
+            return getSavingsAccounts().map(account => {
+                const records = savings.filter(x => normalizeAccount(x.account_name) === account);
+                const deposited = records.filter(x => x.type === "deposit")
+                    .reduce((total, x) => total + Number(x.amount), 0);
+                const withdrawn = records.filter(x => x.type === "withdrawal")
+                    .reduce((total, x) => total + Number(x.amount), 0);
+                return { account, deposited, withdrawn, balance: deposited - withdrawn };
+            });
         }
 
         function loanPaid(id) {
@@ -1017,133 +1017,156 @@ ${loans.length ? loans.map(l => {
         /* SAVINGS PAGE */
 
         function savingsPage() {
+            const summaries = getAccountSummary();
+            const deposited = summaries.reduce((total, x) => total + x.deposited, 0);
+            const withdrawn = summaries.reduce((total, x) => total + x.withdrawn, 0);
             return `
+<div class="cards" style="margin-bottom:16px">
+${stat("Total Savings", money(savingsBalance()), "Across all accounts", "₹")}
+${stat("Total Deposited", money(deposited), "All recorded deposits", "+")}
+${stat("Total Withdrawn", money(withdrawn), "All recorded withdrawals", "−")}
+${stat("Bank Accounts", summaries.filter(x => x.account.toLowerCase() !== "cash").length, "Excludes Cash", "▣")}
+${stat("Cash Balance", money(accountBalance("Cash")), "Tracked separately from banks", "₹")}
+</div>
+<div class="panel" style="margin-bottom:16px">
+<div class="panel-head"><h3>Account-wise Summary</h3><button class="primary" onclick="savingModal()">+ Add Transaction</button></div>
+<div class="table-wrap"><table>
+<tr><th>Account</th><th>Deposited</th><th>Withdrawn</th><th>Current Balance</th></tr>
+${summaries.map(x => `<tr><td>${escapeHTML(x.account)}</td><td>${money(x.deposited)}</td><td>${money(x.withdrawn)}</td><td><b>${money(x.balance)}</b></td></tr>`).join("")}
+</table></div>
+</div>
 <div class="panel">
-<div class="panel-head"><h3>My Savings</h3><button class="primary" onclick="savingModal()">+ Add Transaction</button></div>
-<h2>${money(savingsBalance())}</h2>
-<p class="muted">Current recorded savings balance</p>
-<div class="table-wrap">
-<table>
-<tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th><th>Action</th></tr>
+<div class="panel-head" style="flex-wrap:wrap;gap:10px"><div><h3>Savings Transactions</h3><span class="muted">${savings.length} records</span></div><div class="actions"><button class="secondary" type="button" onclick="toggleAllSavingsSelection(true)">Select All</button><button class="secondary" type="button" onclick="toggleAllSavingsSelection(false)">Clear Selection</button><button class="primary" type="button" onclick="bulkChangeSavingsAccount()">Change Account for Selected</button></div></div>
+<div class="table-wrap"><table>
+<tr><th><input type="checkbox" id="selectAllSavings" aria-label="Select all savings transactions" onchange="toggleAllSavingsSelection(this.checked)"></th><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Amount</th><th>Action</th></tr>
 ${savings.map(x => `
 <tr>
+<td><input type="checkbox" class="savings-row-select" value="${escapeHTML(x.id)}" aria-label="Select transaction"></td>
 <td>${escapeHTML(x.transaction_date)}</td>
+<td>${escapeHTML(normalizeAccount(x.account_name))}</td>
 <td>${escapeHTML(x.description || "-")}</td>
 <td>${escapeHTML(x.type)}</td>
 <td>${money(x.amount)}</td>
-<td>
-<div class="actions">
+<td><div class="actions">
 <button class="secondary" onclick="editSavings('${escapeHTML(x.id)}')">Edit</button>
 <button class="danger" onclick="deleteSavings('${escapeHTML(x.id)}')">Delete</button>
-</div>
-</td>
-</tr>`).join("") || '<tr><td colspan="5" class="empty">No savings records.</td></tr>'}
-</table>
-</div>
+</div></td>
+</tr>`).join("") || '<tr><td colspan="7" class="empty">No savings records.</td></tr>'}
+</table></div>
 </div>`;
+        }
+
+        function toggleAllSavingsSelection(checked) {
+            document.querySelectorAll(".savings-row-select").forEach(box => { box.checked = !!checked; });
+            const master = $("selectAllSavings");
+            if (master) master.checked = !!checked;
+        }
+
+        async function bulkChangeSavingsAccount() {
+            if (!currentUser || !db) return notify("Please login first.");
+            const ids = [...document.querySelectorAll(".savings-row-select:checked")].map(box => box.value);
+            if (!ids.length) return notify("Select at least one savings transaction first.");
+
+            openModal("Change Account for Selected Transactions", `
+<form id="bulkSavingsAccountForm">
+<p class="muted">${ids.length} selected transaction(s) will be moved to the account name you choose below.</p>
+<div class="field"><label>New Account / Bank Name</label>
+<input name="account_name" list="indianBankSuggestions" value="" placeholder="e.g. Bank of Baroda or SBI" maxlength="100" required>
+${bankDatalist()}<small class="muted">Choose a bank suggestion or type your own account name.</small></div>
+<div class="actions"><button class="primary" type="submit">Update Selected</button><button class="secondary" type="button" onclick="closeModal()">Cancel</button></div>
+</form>`);
+
+            $("bulkSavingsAccountForm").onsubmit = async e => {
+                e.preventDefault();
+                const form = e.target;
+                const button = form.querySelector('button[type="submit"]');
+                const account_name = normalizeAccount(new FormData(form).get("account_name"));
+                if (!account_name) return notify("Enter an account name.");
+                button.disabled = true;
+                button.textContent = "Updating...";
+                try {
+                    const { data, error } = await db.from("savings_transactions")
+                        .update({ account_name })
+                        .in("id", ids)
+                        .eq("user_id", currentUser.id)
+                        .select("id");
+                    if (error) throw error;
+                    if (!data || !data.length) throw Error("No transactions were updated. Check database permissions.");
+                    closeModal();
+                    notify(`${data.length} transaction(s) updated to ${account_name}.`);
+                    await loadData();
+                } catch (err) {
+                    console.error(err);
+                    notify(err.message || "Unable to update selected transactions.");
+                    button.disabled = false;
+                    button.textContent = "Update Selected";
+                }
+            };
         }
 
         function savingModal() {
             openModal("Add Savings Transaction", `
 <form id="recordForm">
-<div class="field">
-<label>Transaction Type</label>
-<select name="type">
-<option value="deposit">Deposit</option>
-<option value="withdrawal">Withdrawal</option>
-</select>
-</div>
-<div class="field">
-<label>Amount (₹)</label>
-<input name="amount" type="number" min=".01" step=".01" required>
-</div>
-<div class="field">
-<label>Date</label>
-<input name="transaction_date" type="date" value="${today()}" required>
-</div>
-<div class="field">
-<label>Description</label>
-<input name="description" placeholder="Monthly savings">
-</div>
+<div class="field"><label>Account / Bank Name</label>
+<input name="account_name" list="indianBankSuggestions" value="Cash" placeholder="Select or type bank / account name" maxlength="100" required>
+${bankDatalist()}<small class="muted">Choose a suggestion or type your own account name.</small></div>
+<div class="field"><label>Transaction Type</label>
+<select name="type"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></div>
+<div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" required></div>
+<div class="field"><label>Date</label><input name="transaction_date" type="date" value="${today()}" required></div>
+<div class="field"><label>Description</label><input name="description" placeholder="Monthly savings"></div>
 <button class="primary">Save Transaction</button>
 </form>`);
 
             $("recordForm").onsubmit = async e => {
                 e.preventDefault();
                 const d = Object.fromEntries(new FormData(e.target));
+                d.account_name = normalizeAccount(d.account_name);
                 d.amount = Number(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
-                if (d.type === "withdrawal" && d.amount > savingsBalance()) return notify("Insufficient recorded savings.");
+                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name))
+                    return notify("Insufficient balance in " + d.account_name + ".");
                 await insert("savings_transactions", d);
             };
         }
 
         function editSavings(id) {
             if (!currentUser || !db) return notify("Please login first.");
-
             const entry = savings.find(x => String(x.id) === String(id));
             if (!entry) return notify("Savings entry not found.");
 
             openModal("Edit Savings Transaction", `
 <form id="editSavingsForm">
-<div class="field">
-<label>Transaction Type</label>
-<select name="type">
-<option value="deposit" ${entry.type === "deposit" ? "selected" : ""}>Deposit</option>
-<option value="withdrawal" ${entry.type === "withdrawal" ? "selected" : ""}>Withdrawal</option>
-</select>
-</div>
-<div class="field">
-<label>Amount (₹)</label>
-<input name="amount" type="number" min=".01" step=".01" value="${Number(entry.amount)}" required>
-</div>
-<div class="field">
-<label>Date</label>
-<input name="transaction_date" type="date" value="${escapeHTML(entry.transaction_date)}" required>
-</div>
-<div class="field">
-<label>Description</label>
-<input name="description" value="${escapeHTML(entry.description || "")}" placeholder="Description">
-</div>
+<div class="field"><label>Account / Bank Name</label>
+<input name="account_name" list="indianBankSuggestions" value="${escapeHTML(normalizeAccount(entry.account_name))}" placeholder="Select or type bank / account name" maxlength="100" required>
+${bankDatalist()}<small class="muted">You can change the account for this transaction.</small></div>
+<div class="field"><label>Transaction Type</label>
+<select name="type"><option value="deposit" ${entry.type === "deposit" ? "selected" : ""}>Deposit</option><option value="withdrawal" ${entry.type === "withdrawal" ? "selected" : ""}>Withdrawal</option></select></div>
+<div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" value="${Number(entry.amount)}" required></div>
+<div class="field"><label>Date</label><input name="transaction_date" type="date" value="${escapeHTML(entry.transaction_date)}" required></div>
+<div class="field"><label>Description</label><input name="description" value="${escapeHTML(entry.description || "")}" placeholder="Description"></div>
 <button class="primary">Update Transaction</button>
 </form>`);
 
             $("editSavingsForm").onsubmit = async e => {
                 e.preventDefault();
-
                 const f = e.target, b = f.querySelector("button.primary");
                 const d = Object.fromEntries(new FormData(f));
+                d.account_name = normalizeAccount(d.account_name);
                 d.amount = Number(d.amount);
-
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
-
-                const balanceWithout = savingsBalance() - (entry.type === "deposit" ? Number(entry.amount) : -Number(entry.amount));
-                const newBalance = balanceWithout + (d.type === "deposit" ? d.amount : -d.amount);
-
-                if (newBalance < 0) return notify("Insufficient recorded savings for this withdrawal.");
-
-                b.disabled = true;
-                b.textContent = "Updating...";
-
+                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, id))
+                    return notify("Insufficient balance in " + d.account_name + ".");
+                b.disabled = true; b.textContent = "Updating...";
                 try {
                     const { data, error } = await db.from("savings_transactions")
-                        .update(d)
-                        .eq("id", id)
-                        .eq("user_id", currentUser.id)
-                        .select("id");
-
+                        .update(d).eq("id", id).eq("user_id", currentUser.id).select("id");
                     if (error) throw error;
                     if (!data || !data.length) throw Error("Transaction not updated. Check database permissions.");
-
-                    closeModal();
-                    notify("Savings transaction updated successfully.");
-                    await loadData();
-
+                    closeModal(); notify("Savings transaction updated successfully."); await loadData();
                 } catch (err) {
-                    console.error(err);
-                    notify(err.message || "Unable to update transaction.");
-                    b.disabled = false;
-                    b.textContent = "Update Transaction";
+                    console.error(err); notify(err.message || "Unable to update transaction.");
+                    b.disabled = false; b.textContent = "Update Transaction";
                 }
             };
         }
@@ -1724,7 +1747,7 @@ ${providerSections || '<div class="panel empty">No payments recorded.</div>'}
             const rows = [
                 ...savings.map(x => ({
                     id: x.id, table: "savings", date: x.transaction_date,
-                    type: x.type, desc: x.description, amount: x.amount
+                    type: x.type, desc: normalizeAccount(x.account_name) + " · " + (x.description || "-"), amount: x.amount
                 })),
                 ...payments.map(x => ({
                     id: x.id, table: "payment", date: x.payment_date,
