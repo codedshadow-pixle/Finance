@@ -720,7 +720,7 @@
         const SUPABASE_KEY = "sb_publishable_E5MnVTcbTbXxNjN2ezNDdA_SolrrY5g";
 
         let db = null, currentUser = null, isRegister = false, currentPage = "dashboard";
-        let savings = [], loans = [], payments = [], recoveryMode = false;
+        let savings = [], loans = [], payments = [], paymentGroups = [], recoveryMode = false;
 
         const INDIAN_BANKS = [
             "State Bank of India", "Punjab National Bank", "Bank of Baroda", "Canara Bank",
@@ -909,15 +909,17 @@
             $("content").innerHTML = '<div class="panel empty">Loading your financial records...</div>';
             try {
                 const uid = currentUser.id;
-                const [s, l, p] = await Promise.all([
+                const [s, l, p, g] = await Promise.all([
                     db.from("savings_transactions").select("*").eq("user_id", uid).order("transaction_date", { ascending: false }),
                     db.from("loans").select("*").eq("user_id", uid).order("id", { ascending: false }),
-                    db.from("emi_payments").select("*").eq("user_id", uid).order("payment_date", { ascending: false })
+                    db.from("emi_payments").select("*").eq("user_id", uid).order("payment_date", { ascending: false }),
+                    db.from("loan_payment_groups").select("*").eq("user_id", uid).order("payment_date", { ascending: false })
                 ]);
                 if (s.error) throw s.error;
                 if (l.error) throw l.error;
                 if (p.error) throw p.error;
-                savings = s.data || []; loans = l.data || []; payments = p.data || [];
+                if (g.error) throw g.error;
+                savings = s.data || []; loans = l.data || []; payments = p.data || []; paymentGroups = g.data || [];
                 render();
             } catch (err) {
                 console.error(err);
@@ -1007,15 +1009,32 @@
             return { account, opening, credited, debited, closing: opening + credited - debited, current: accountBalance(account), openingEntryId: openingEntry?.id ?? null };
         }
 
+        function isPaymentPaid(p) {
+            // Existing records predate payment_status and are treated as paid.
+            return String(p.payment_status || "paid").toLowerCase() === "paid";
+        }
+
+        function paymentPrincipal(p) {
+            if (!isPaymentPaid(p)) return 0;
+            const value = p.principal_paid_amount;
+            return Math.max(0, Number(value === null || value === undefined ? p.amount : value) || 0);
+        }
+
         function loanPaid(id) {
-            return payments.filter(p => String(p.loan_id) === String(id)).reduce((t, p) => t + Number(p.amount), 0);
+            const emiPrincipal = payments.filter(p => String(p.loan_id) === String(id))
+                .reduce((t, p) => t + paymentPrincipal(p), 0);
+            const extraPrincipal = paymentGroups.filter(g => String(g.loan_id) === String(id))
+                .reduce((t, g) => t + Math.max(0, Number(g.extra_principal_amount) || 0), 0);
+            return emiPrincipal + extraPrincipal;
         }
 
         function paidInstallments(id) {
-            const nums = payments
-                .filter(p => String(p.loan_id) === String(id))
-                .map(p => Number(p.installment_number) || 0);
-            return nums.length ? Math.max(...nums) : 0;
+            const paid = payments.filter(p => String(p.loan_id) === String(id) && isPaymentPaid(p));
+            return paid.length ? Math.max(...paid.map(p => Number(p.installment_number) || 0)) : 0;
+        }
+
+        function paidInstallmentCount(id) {
+            return payments.filter(p => String(p.loan_id) === String(id) && isPaymentPaid(p)).length;
         }
 
         function remainingAmount(l) {
@@ -1023,11 +1042,11 @@
         }
 
         function remainingInstallments(l) {
-            return Math.max(0, Number(l.total_installments || 0) - paidInstallments(l.id));
+            return Math.max(0, Number(l.total_installments || 0) - paidInstallmentCount(l.id));
         }
 
         function totalEMIPaid() {
-            return payments.reduce((t, p) => t + Number(p.amount), 0);
+            return loans.reduce((t, l) => t + loanPaid(l.id), 0);
         }
 
         function totalRemaining() {
@@ -1040,7 +1059,7 @@
                 const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
                 const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
                 const income = savings.filter(x => x.type === "deposit" && String(x.transaction_date).startsWith(k)).reduce((t, x) => t + Number(x.amount), 0);
-                const expenses = savings.filter(x => x.type === "withdrawal" && String(x.transaction_date).startsWith(k)).reduce((t, x) => t + Number(x.amount), 0) + payments.filter(x => String(x.payment_date).startsWith(k)).reduce((t, x) => t + Number(x.amount), 0);
+                const expenses = savings.filter(x => x.type === "withdrawal" && String(x.transaction_date).startsWith(k)).reduce((t, x) => t + Number(x.amount), 0) + payments.filter(x => isPaymentPaid(x) && String(x.payment_date || "").startsWith(k)).reduce((t, x) => t + paymentPrincipal(x), 0) + paymentGroups.filter(x => String(x.payment_date || "").startsWith(k)).reduce((t, x) => t + Number(x.late_fee_amount || 0) + Number(x.extra_principal_amount || 0), 0);
                 a.push({ label: d.toLocaleDateString("en-IN", { month: "short" }), income, expenses });
             }
             return a;
@@ -1902,242 +1921,108 @@ ${loans.map(l => `
             }
         }
 
-        /* EMI PAYMENTS - PROVIDER-WISE HISTORY */
+        /* EMI PAYMENTS - MANUAL SCHEDULE + PAYMENT ALLOCATION */
 
         function paymentsPage() {
-            const available = loans.some(l =>
-                l.status !== "closed" &&
-                remainingAmount(l) > 0 &&
-                remainingInstallments(l) > 0
-            );
-
             const groups = new Map();
-
             payments.forEach(p => {
-                const loan = loans.find(
-                    l => String(l.id) === String(p.loan_id)
-                );
-
-                const provider = loan
-                    ? (String(loan.provider || "").trim() || "Unknown Provider")
-                    : "Unlinked Payments";
-
+                const loan = loans.find(l => String(l.id) === String(p.loan_id));
+                const provider = loan ? (String(loan.provider || "").trim() || "Unknown Provider") : "Unlinked Payments";
                 const key = provider.toLowerCase();
-
-                if (!groups.has(key)) {
-                    groups.set(key, {
-                        name: provider,
-                        payments: []
-                    });
-                }
-
-                groups.get(key).payments.push({
-                    payment: p,
-                    loan: loan
-                });
+                if (!groups.has(key)) groups.set(key, { name: provider, payments: [] });
+                groups.get(key).payments.push({ payment: p, loan });
             });
-
-            const providerSections = [...groups.values()].map(group => {
-                const providerTotal = group.payments.reduce(
-                    (total, item) =>
-                        total + Number(item.payment.amount || 0),
-                    0
-                );
-
-                return `
+            const providerSections = [...groups.values()].map(group => `
 <div class="panel">
+  <div class="panel-head"><div><h3>${escapeHTML(group.name)}</h3><small class="muted">${group.payments.length} EMI record(s)</small></div>
+  <h3>${money(group.payments.reduce((t, x) => t + paymentPrincipal(x.payment), 0))}</h3></div>
+  <div class="table-wrap"><table>
+    <tr><th>EMI No.</th><th>EMI Date</th><th>Payment Date</th><th>Amount</th><th>Principal Paid</th><th>Status</th><th>Description / UTR</th><th>Action</th></tr>
+    ${group.payments.sort((a,b)=>Number(a.payment.installment_number)-Number(b.payment.installment_number)).map(({payment:p,loan:l}) => `
+      <tr>
+        <td>${escapeHTML(p.installment_number)}</td>
+        <td>${escapeHTML(p.emi_date || "—")}</td>
+        <td>${escapeHTML(p.payment_date || "—")}</td>
+        <td>${money(p.amount)}</td>
+        <td>${money(paymentPrincipal(p))}</td>
+        <td><span class="badge">${isPaymentPaid(p) ? "Paid" : "Unpaid"}</span></td>
+        <td>${escapeHTML(p.note || "-")}${p.payment_reference ? `<br><small class="muted">UTR: ${escapeHTML(p.payment_reference)}</small>` : ""}</td>
+        <td><div class="actions"><button class="secondary" onclick="editPayment('${escapeHTML(p.id)}')">Edit</button><button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button></div></td>
+      </tr>`).join("")}
+  </table></div>
+</div>`).join("");
 
-    <div class="panel-head">
-        <div>
-            <h3>${escapeHTML(group.name)}</h3>
-            <small class="muted">
-                ${group.payments.length} payment(s)
-            </small>
-        </div>
-        <h3>${money(providerTotal)}</h3>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>Date</th>
-                <th>Loan</th>
-                <th>Frequency</th>
-                <th>Installment</th>
-                <th>Amount</th>
-                <th>Note</th>
-                <th>Action</th>
-            </tr>
-
-            ${group.payments.map(({ payment: p, loan: l }) => `
-                <tr>
-                    <td>${escapeHTML(p.payment_date)}</td>
-                    <td>${escapeHTML(l?.loan_name || l?.provider || "Unlinked Loan")}</td>
-                    <td>${l ? frequencyLabel(l) : escapeHTML(p.payment_frequency || "—")}</td>
-                    <td>${escapeHTML(p.installment_number)}</td>
-                    <td>${money(p.amount)}</td>
-                    <td>${escapeHTML(p.note || "-")}</td>
-                    <td>
-                        <div class="actions">
-                            <button class="secondary" onclick="editPayment('${escapeHTML(p.id)}')">Edit</button>
-                            <button class="danger" onclick="deletePayment('${escapeHTML(p.id)}')">Delete</button>
-                        </div>
-                    </td>
-                </tr>
-            `).join("")}
-        </table>
-    </div>
-
-</div>`;
+            const groupRows = paymentGroups.map(g => {
+                const loan = loans.find(l => String(l.id) === String(g.loan_id));
+                return `<tr><td>${escapeHTML(g.payment_date || "—")}</td><td>${escapeHTML(loan?.provider || loan?.loan_name || "Loan")}</td><td>${money(g.original_amount || 0)}</td><td>${money(g.extra_principal_amount || 0)}</td><td>${money(g.late_fee_amount || 0)}</td><td>${escapeHTML(g.utr || g.note || "—")}</td></tr>`;
             }).join("");
-
             return `
-<div class="panel">
-    <div class="panel-head">
-        <h3>EMI Payment History</h3>
-        <button class="primary" onclick="paymentModal()" ${available ? "" : "disabled"}>
-            + Record EMI
-        </button>
-    </div>
-
-    <h2>${money(totalEMIPaid())}</h2>
-    <p class="muted">Combined total EMI paid across all providers</p>
+<div class="panel"><div class="panel-head"><div><h3>EMI Payment History</h3><small class="muted">EMI date and actual payment date are stored separately.</small></div>
+<button class="primary" onclick="paymentModal()">+ Record EMI</button></div>
+<h2>${money(totalEMIPaid())}</h2><p class="muted">Principal allocated to paid EMIs and extra principal payments</p>
 </div>
-
-${providerSections || '<div class="panel empty">No payments recorded.</div>'}
+${providerSections || '<div class="panel empty">No EMI records recorded.</div>'}
+${paymentGroups.length ? `<div class="panel"><h3>Original Payment Transactions</h3><p class="muted">Each source payment is stored once, even when linked to multiple EMI entries.</p><div class="table-wrap"><table><tr><th>Payment Date</th><th>Loan</th><th>Original Amount</th><th>Extra Principal</th><th>Late Fee</th><th>UTR / Reference</th></tr>${groupRows}</table></div></div>` : ""}
 `;
         }
 
         function editPayment(id) {
             if (!currentUser || !db) return notify("Please login first.");
-
             const payment = payments.find(p => String(p.id) === String(id));
-            if (!payment) return notify("EMI payment not found.");
-
+            if (!payment) return notify("EMI record not found.");
             const loan = loans.find(l => String(l.id) === String(payment.loan_id));
             if (!loan) return notify("Related loan not found.");
-
-            openModal("Edit EMI Payment", `
+            openModal("Edit EMI Record", `
 <form id="editPaymentForm">
-<div class="field">
-<label>Loan Provider</label>
-<input value="${escapeHTML(loan.provider || "Loan")}" disabled>
-</div>
-<div class="field">
-<label>Installment Number</label>
-<input name="installment_number" type="number" min="1" max="${Number(loan.total_installments)}" step="1" value="${Number(payment.installment_number)}" required>
-</div>
-<div class="field">
-<label>EMI Amount (₹)</label>
-<input name="amount" type="number" min=".01" step=".01" value="${Number(payment.amount)}" required>
-</div>
-<div class="field">
-<label>Payment Date</label>
-<input name="payment_date" type="date" value="${escapeHTML(payment.payment_date)}" required>
-</div>
-<div class="field">
-<label>Payment Reference / Note</label>
-<input name="note" value="${escapeHTML(payment.note || "")}" placeholder="Payment note">
-</div>
-<button class="primary" type="submit">Update EMI Payment</button>
-</form>
-`);
-
+<div class="field"><label>Loan</label><input value="${escapeHTML(loan.provider || loan.loan_name || "Loan")}" disabled></div>
+<div class="field"><label>EMI Number</label><input name="installment_number" type="number" min="1" max="${Number(loan.total_installments)}" step="1" value="${Number(payment.installment_number)}" required></div>
+<div class="field"><label>Scheduled EMI Date</label><input name="emi_date" type="date" value="${escapeHTML(payment.emi_date || "")}"></div>
+<div class="field"><label>Actual Payment Date</label><input name="payment_date" type="date" value="${escapeHTML(payment.payment_date || "")}"></div>
+<div class="field"><label>EMI Amount (₹)</label><input name="amount" type="number" min="0" step=".01" value="${Number(payment.amount || 0)}" required></div>
+<div class="field"><label>Actual Principal Allocated (₹)</label><input name="principal_paid_amount" type="number" min="0" step=".01" value="${Number(payment.principal_paid_amount ?? payment.amount ?? 0)}"></div>
+<div class="field"><label>Payment Status</label><select name="payment_status"><option value="paid" ${isPaymentPaid(payment)?"selected":""}>Paid</option><option value="unpaid" ${!isPaymentPaid(payment)?"selected":""}>Unpaid</option></select></div>
+<div class="field"><label>UTR / Transaction Reference</label><input name="payment_reference" value="${escapeHTML(payment.payment_reference || "")}"></div>
+<div class="field"><label>Description / Adjustment Details</label><textarea name="note" rows="3">${escapeHTML(payment.note || "")}</textarea></div>
+<button class="primary" type="submit">Update EMI</button>
+</form>`);
             $("editPaymentForm").onsubmit = async e => {
                 e.preventDefault();
-
-                const form = e.target, b = form.querySelector("button.primary");
-                const d = Object.fromEntries(new FormData(form));
-
-                d.installment_number = Number(d.installment_number);
-                d.amount = Number(d.amount);
-
-                if (!Number.isInteger(d.installment_number) || d.installment_number < 1 || d.installment_number > Number(loan.total_installments)) {
-                    return notify("Enter a valid installment number.");
-                }
-
-                if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid EMI amount.");
-
-                const duplicate = payments.some(p =>
-                    String(p.id) !== String(id) &&
-                    String(p.loan_id) === String(payment.loan_id) &&
-                    Number(p.installment_number) === d.installment_number
-                );
-
-                if (duplicate) return notify("This installment number is already recorded.");
-
-                const otherPaid = loanPaid(loan.id) - Number(payment.amount);
-                const totalPayable = Number(loan.total_payable ?? loan.amount ?? 0);
-
-                if (d.amount > totalPayable - otherPaid) return notify("EMI amount exceeds remaining loan balance.");
-
-                b.disabled = true;
-                b.textContent = "Updating...";
-
+                const form=e.target, b=form.querySelector("button.primary"), d=Object.fromEntries(new FormData(form));
+                d.installment_number=Number(d.installment_number); d.amount=Number(d.amount); d.principal_paid_amount=Number(d.principal_paid_amount || 0);
+                d.payment_status=String(d.payment_status || "unpaid").toLowerCase();
+                if (!Number.isInteger(d.installment_number) || d.installment_number<1 || d.installment_number>Number(loan.total_installments)) return notify("Enter a valid EMI number.");
+                if (!Number.isFinite(d.amount) || d.amount<0 || !Number.isFinite(d.principal_paid_amount) || d.principal_paid_amount<0) return notify("Enter valid amounts.");
+                if (d.payment_status === "paid" && d.amount === 0 && !String(d.note||"").trim()) return notify("For a ₹0 adjusted EMI, enter the adjustment and original payment reference in Description.");
+                if (d.payment_status === "paid" && d.amount > 0 && !d.payment_date) return notify("Enter the actual Payment Date for a paid EMI.");
+                if (d.payment_status === "unpaid") { d.payment_date=null; d.principal_paid_amount=0; }
+                if (d.payment_status === "paid" && d.principal_paid_amount > d.amount) return notify("Principal allocated cannot exceed the EMI amount. Use Extra Principal in a separate payment allocation.");
+                const duplicate=payments.some(p=>String(p.id)!==String(id)&&String(p.loan_id)===String(payment.loan_id)&&Number(p.installment_number)===d.installment_number);
+                if (duplicate) return notify("This EMI number is already recorded for this loan.");
+                const otherPaid=loanPaid(loan.id)-paymentPrincipal(payment);
+                const totalPayable=Number(loan.total_payable ?? loan.amount ?? 0);
+                if (otherPaid + (d.payment_status === "paid" ? d.principal_paid_amount : 0) > totalPayable + 0.000001) return notify("Allocated principal exceeds the remaining loan balance.");
+                b.disabled=true; b.textContent="Updating...";
                 try {
-                    const { data, error } = await db.from("emi_payments")
-                        .update({
-                            installment_number: d.installment_number,
-                            amount: d.amount,
-                            payment_date: d.payment_date,
-                            note: d.note
-                        })
-                        .eq("id", id)
-                        .eq("user_id", currentUser.id)
-                        .select("id");
-
-                    if (error) throw error;
-                    if (!data || !data.length) throw Error("EMI not updated. Check database permissions.");
-
-                    closeModal();
-                    notify("EMI payment updated successfully.");
-                    await loadData();
-
-                } catch (err) {
-                    console.error(err);
-                    notify(err.message || "Unable to update EMI payment.");
-                    b.disabled = false;
-                    b.textContent = "Update EMI Payment";
-                }
+                    const payload={installment_number:d.installment_number,emi_date:d.emi_date||null,payment_date:d.payment_date||null,amount:d.amount,principal_paid_amount:d.principal_paid_amount,payment_status:d.payment_status,payment_reference:d.payment_reference||null,note:d.note||""};
+                    const {data,error}=await db.from("emi_payments").update(payload).eq("id",id).eq("user_id",currentUser.id).select("id");
+                    if(error) throw error; if(!data||!data.length) throw Error("EMI not updated. Check database permissions.");
+                    closeModal(); notify("EMI record updated. Loan balance recalculated."); await loadData();
+                } catch(err) { console.error(err); notify(err.message||"Unable to update EMI."); b.disabled=false; b.textContent="Update EMI"; }
             };
         }
 
         async function deletePayment(id) {
             if (!currentUser || !db) return notify("Please login first.");
-
-            const payment = payments.find(p => String(p.id) === String(id));
-            if (!payment) return notify("EMI payment not found.");
-
-            const loan = loans.find(l => String(l.id) === String(payment.loan_id));
-
-            const confirmed = confirm(
-                "Delete this EMI payment?\n\n" +
-                "Loan: " + (loan?.provider || "Loan") + "\n" +
-                "Installment: " + payment.installment_number + "\n" +
-                "Amount: " + money(payment.amount) + "\n" +
-                "Date: " + payment.payment_date + "\n\n" +
-                "Paid amount and remaining EMI will be recalculated."
-            );
-
-            if (!confirmed) return;
-
+            const payment=payments.find(p=>String(p.id)===String(id));
+            if(!payment) return notify("EMI record not found.");
+            const groupId=payment.payment_group_id;
+            const confirmed=confirm("Delete this EMI record?\n\nThe remaining EMI and loan balance will be recalculated. The original payment group will be kept if another EMI still references it.");
+            if(!confirmed) return;
             try {
-                const { data, error } = await db.from("emi_payments")
-                    .delete()
-                    .eq("id", id)
-                    .eq("user_id", currentUser.id)
-                    .select("id");
-
-                if (error) throw error;
-                if (!data || !data.length) return notify("EMI not deleted. Check database permissions.");
-
-                notify("EMI payment deleted. Loan totals recalculated.");
-                await loadData();
-
-            } catch (err) {
-                console.error(err);
-                notify(err.message || "Unable to delete EMI payment.");
-            }
+                const {data,error}=await db.from("emi_payments").delete().eq("id",id).eq("user_id",currentUser.id).select("id");
+                if(error) throw error; if(!data||!data.length) return notify("EMI not deleted. Check database permissions.");
+                notify("EMI deleted. Loan balance recalculated."); await loadData();
+            } catch(err) { console.error(err); notify(err.message||"Unable to delete EMI."); }
         }
 
         /* TRANSACTIONS */
@@ -2148,11 +2033,19 @@ ${providerSections || '<div class="panel empty">No payments recorded.</div>'}
                 type: x.type, account: normalizeAccount(x.account_name),
                 desc: x.description || "-", amount: x.amount
             }));
-            const paymentsRows = payments.map(x => ({
-                id: x.id, table: "payment", date: x.payment_date,
-                type: "EMI Payment", desc: x.note || (x.installment_number ? "Installment " + x.installment_number : "-"), amount: x.amount,
-                installment: x.installment_number
-            }));
+            // Show each standalone EMI payment once, and each shared source
+            // transaction once (not once for every EMI linked to that UTR).
+            const paymentsRows = [
+                ...payments.filter(x => isPaymentPaid(x) && !x.payment_group_id).map(x => ({
+                    id: x.id, table: "payment", date: x.payment_date,
+                    type: "EMI Payment", desc: x.note || (x.installment_number ? "EMI " + x.installment_number : "-"), amount: paymentPrincipal(x)
+                })),
+                ...paymentGroups.map(g => ({
+                    id: g.id, table: "paymentGroup", date: g.payment_date,
+                    type: "Original Loan Payment", desc: [g.utr ? "UTR: " + g.utr : "", g.note || ""].filter(Boolean).join(" | ") || "Allocated across linked EMI records",
+                    amount: Number(g.original_amount || 0)
+                }))
+            ];
 
             // Account names such as "BOB - Account 2" are grouped under BOB,
             // while each numbered account remains a separate transaction section.
@@ -2179,10 +2072,7 @@ ${providerSections || '<div class="panel empty">No payments recorded.</div>'}
 <td>${escapeHTML(x.type)}</td>
 <td>${escapeHTML(x.desc || "-")}</td>
 <td>${money(x.amount)}</td>
-<td><div class="actions">
-<button class="secondary" onclick="${x.table === "savings" ? "editSavings" : "editPayment"}('${escapeHTML(x.id)}')">Edit</button>
-<button class="danger" onclick="${x.table === "savings" ? "deleteSavings" : "deletePayment"}('${escapeHTML(x.id)}')">Delete</button>
-</div></td>
+<td>${x.table === "paymentGroup" ? '<span class="muted">See EMI allocation</span>' : `<div class="actions"><button class="secondary" onclick="${x.table === "savings" ? "editSavings" : "editPayment"}('${escapeHTML(x.id)}')">Edit</button><button class="danger" onclick="${x.table === "savings" ? "deleteSavings" : "deletePayment"}('${escapeHTML(x.id)}')">Delete</button></div>`}</td>
 </tr>`).join("") || '<tr><td colspan="5" class="empty">No transactions found.</td></tr>';
 
             const bankHTML = [...bankGroups.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([bank, accounts]) => `
@@ -2251,153 +2141,72 @@ ${html}
         }
 
         function paymentModal() {
-            const available = loans.filter(l =>
-                l.status !== "closed" &&
-                remainingAmount(l) > 0 &&
-                remainingInstallments(l) > 0
-            );
-
-            if (!available.length) return notify("No active loans with outstanding balance and installments.");
-
-            const opts = available.map(l => `
-<option value="${escapeHTML(l.id)}">
-${escapeHTML(l.provider || l.person_name)} -
-${escapeHTML(l.loan_name || "Loan")}
-(${frequencyLabel(l)})
-</option>`).join("");
-
-            openModal("Record EMI Payment", `
+            const available = loans.filter(l => l.status !== "closed" && remainingInstallments(l) > 0 && remainingAmount(l) >= 0);
+            if (!available.length) return notify("No active loans with remaining installments.");
+            const opts = available.map(l => `<option value="${escapeHTML(l.id)}">${escapeHTML(l.provider || l.person_name)} - ${escapeHTML(l.loan_name || "Loan")} (${frequencyLabel(l)})</option>`).join("");
+            openModal("Record EMI / Multiple EMI Allocation", `
 <form id="recordForm">
-<div class="field">
-<label>Select Loan</label>
-<select name="loan_id" id="paymentLoan" required>${opts}</select>
-</div>
-<div class="field">
-<label>EMI Frequency</label>
-<input id="paymentFrequency" value="${frequencyLabel(available[0])}" disabled>
-</div>
-<div class="field">
-<label>EMI Installment Numbers</label>
-<input name="installment_numbers" id="installmentNumbers" type="text" inputmode="numeric" placeholder="Example: 10, 11, 12" autocomplete="off" required>
-<small class="muted">Enter multiple installment numbers separated by commas. Each number will be saved as a separate EMI payment.</small>
-</div>
-<div class="field">
-<label>EMI Amount (₹) — per installment</label>
-<input name="amount" id="paymentAmount" type="number" min=".01" step=".01" value="${Number(available[0].emi_amount)}" required>
-<small class="muted" id="paymentTotalHint">Enter installment numbers to calculate the total payment.</small>
-</div>
-<div class="field">
-<label>Payment Date</label>
-<input name="payment_date" type="date" value="${today()}" required>
-</div>
-<div class="field">
-<label>Payment Reference / Note</label>
-<input name="note" placeholder="Example: Multiple EMIs paid together">
-</div>
-<button class="primary" type="submit">Save EMI Payments</button>
+<div class="field"><label>Select Loan</label><select name="loan_id" id="paymentLoan" required>${opts}</select></div>
+<div class="field"><label>EMI Number(s)</label><input name="installment_numbers" id="installmentNumbers" type="text" inputmode="numeric" placeholder="Example: 10, 11" autocomplete="off" required><small class="muted">Comma-separated EMI numbers create separate EMI records linked to one original payment.</small></div>
+<div class="field"><label>Scheduled EMI Date</label><input name="emi_date" type="date" value="${today()}"></div>
+<div class="field"><label>Actual Payment Date</label><input name="payment_date" id="bulkPaymentDate" type="date" value="${today()}"></div>
+<div class="field"><label>EMI Amount (₹) — per EMI</label><input name="amount" id="paymentAmount" type="number" min="0" step=".01" value="${Number(available[0].emi_amount)}" required></div>
+<div class="field"><label>Actual Principal Allocated (₹) — per EMI</label><input name="principal_paid_amount" id="principalPaidAmount" type="number" min="0" step=".01" value="${Number(available[0].emi_amount)}"></div>
+<div class="field"><label>Payment Status</label><select name="payment_status" id="bulkPaymentStatus"><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select></div>
+<hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+<h3 style="margin:0 0 8px">Original payment allocation (optional)</h3>
+<div class="field"><label>Original Transaction Amount (₹)</label><input name="original_amount" id="originalPaymentAmount" type="number" min="0" step=".01" placeholder="e.g. 6,820"></div>
+<div class="field"><label>Extra Principal Payment (₹)</label><input name="extra_principal_amount" id="extraPrincipalAmount" type="number" min="0" step=".01" value="0"></div>
+<div class="field"><label>Late Fee (₹) — kept separate</label><input name="late_fee_amount" type="number" min="0" step=".01" value="0"></div>
+<div class="field"><label>UTR / Transaction Reference</label><input name="payment_reference" placeholder="Enter original UTR / reference"></div>
+<div class="field"><label>Description / Adjustment Details</label><textarea name="note" rows="3" placeholder="Regular EMI, or Adjusted from EMI No. 5 | Original Payment Date: ... | UTR: ..."></textarea></div>
+<small class="muted" id="paymentTotalHint">Enter EMI numbers to calculate the allocation. Unpaid EMI entries do not reduce the loan balance.</small>
+<button class="primary" type="submit">Save EMI Record(s)</button>
 </form>`);
-
-            const loanSelect = $("paymentLoan");
-            const installmentInput = $("installmentNumbers");
-            const amountInput = $("paymentAmount");
-            const totalHint = $("paymentTotalHint");
-
-            const parseInstallmentNumbers = value => value
-                .split(",")
-                .map(x => x.trim())
-                .filter(Boolean)
-                .map(x => /^\d+$/.test(x) ? Number(x) : NaN);
-
-            const updatePaymentHint = () => {
-                const l = available.find(x => String(x.id) === String(loanSelect.value));
-                const nums = parseInstallmentNumbers(installmentInput.value);
-                const amount = Number(amountInput.value);
-                if (!l || !installmentInput.value.trim()) {
-                    totalHint.textContent = "Enter installment numbers to calculate the total payment.";
-                    return;
-                }
-                if (nums.some(n => !Number.isInteger(n) || n < 1)) {
-                    totalHint.textContent = "Use valid installment numbers separated by commas.";
-                    return;
-                }
-                const total = nums.length * (Number.isFinite(amount) ? amount : 0);
-                totalHint.textContent = `${nums.length} installment(s) × ${money(amount || 0)} = ${money(total)} total`;
+            const loanSelect=$("paymentLoan"), numsInput=$("installmentNumbers"), amountInput=$("paymentAmount"), principalInput=$("principalPaidAmount"), statusInput=$("bulkPaymentStatus"), hint=$("paymentTotalHint");
+            const parseNums=v=>v.split(",").map(x=>x.trim()).filter(Boolean).map(x=>/^\d+$/.test(x)?Number(x):NaN);
+            const updateHint=()=>{
+                const l=available.find(x=>String(x.id)===String(loanSelect.value)), nums=parseNums(numsInput.value), amount=Number(amountInput.value||0), principal=Number(principalInput.value||0), extra=Number($("extraPrincipalAmount").value||0), fee=Number($("recordForm").elements.late_fee_amount.value||0);
+                if(!l||!numsInput.value.trim()){hint.textContent="Enter EMI numbers to calculate the allocation. Unpaid EMI entries do not reduce the loan balance.";return;}
+                if(nums.some(n=>!Number.isInteger(n)||n<1||n>Number(l.total_installments))){hint.textContent="Use valid EMI numbers within the loan schedule.";return;}
+                const count=nums.length, allocated=statusInput.value==="paid"?principal*count:0;
+                hint.textContent=`${count} EMI record(s) · EMI total ${money(amount*count)} · Principal allocated ${money(allocated)} · Extra principal ${money(extra)} · Late fee ${money(fee)} · Total principal reduction ${money(allocated+extra)}`;
             };
-
-            loanSelect.onchange = () => {
-                const l = available.find(x => String(x.id) === String(loanSelect.value));
-                if (l) {
-                    $("paymentFrequency").value = frequencyLabel(l);
-                    amountInput.value = Number(l.emi_amount);
-                    installmentInput.value = "";
-                    updatePaymentHint();
-                }
-            };
-            installmentInput.oninput = updatePaymentHint;
-            amountInput.oninput = updatePaymentHint;
-
-            $("recordForm").onsubmit = async e => {
-                e.preventDefault();
-
-                const form = e.target;
-                const button = form.querySelector("button.primary");
-                const d = Object.fromEntries(new FormData(form));
-                const l = loans.find(x => String(x.id) === String(d.loan_id));
-                if (!l) return notify("Loan not found.");
-
-                const rawNumbers = d.installment_numbers.split(",").map(x => x.trim()).filter(Boolean);
-                if (!rawNumbers.length) return notify("Enter at least one EMI installment number.");
-                if (rawNumbers.some(x => !/^\d+$/.test(x))) return notify("Enter valid EMI numbers separated by commas, e.g. 10, 11.");
-
-                const installmentNumbers = rawNumbers.map(Number);
-                if (installmentNumbers.some(n => !Number.isInteger(n) || n < 1 || n > Number(l.total_installments))) {
-                    return notify("One or more installment numbers are outside the allowed range.");
-                }
-                if (new Set(installmentNumbers).size !== installmentNumbers.length) {
-                    return notify("Duplicate installment numbers entered. Each EMI number must be unique.");
-                }
-
-                const existingNumbers = new Set(payments
-                    .filter(p => String(p.loan_id) === String(l.id))
-                    .map(p => Number(p.installment_number)));
-                if (installmentNumbers.some(n => existingNumbers.has(n))) {
-                    return notify("One or more EMI installment numbers are already recorded for this loan.");
-                }
-
-                const amount = Number(d.amount);
-                if (!Number.isFinite(amount) || amount <= 0) return notify("Enter a valid EMI amount.");
-
-                const totalAmount = amount * installmentNumbers.length;
-                if (totalAmount > remainingAmount(l) + 0.000001) {
-                    return notify("Combined EMI amount exceeds the remaining loan balance.");
-                }
-                if (installmentNumbers.length > remainingInstallments(l)) {
-                    return notify("Number of EMI entries exceeds the remaining installments.");
-                }
-
-                const records = installmentNumbers.map(number => ({
-                    loan_id: l.id,
-                    installment_number: number,
-                    amount,
-                    payment_date: d.payment_date,
-                    note: d.note,
-                    payment_frequency: frequency(l),
-                    user_id: currentUser.id
-                }));
-
-                button.disabled = true;
-                button.textContent = "Saving...";
-                try {
-                    const { error } = await db.from("emi_payments").insert(records);
-                    if (error) throw error;
-                    closeModal();
-                    notify(`${records.length} EMI payment(s) recorded successfully. Total: ${money(totalAmount)}`);
-                    await loadData();
-                } catch (err) {
-                    console.error(err);
-                    notify(err.message || "Unable to save EMI payments.");
-                    button.disabled = false;
-                    button.textContent = "Save EMI Payments";
+            [numsInput,amountInput,principalInput,statusInput,$("extraPrincipalAmount"),$("recordForm").elements.late_fee_amount].forEach(el=>el.addEventListener("input",updateHint));
+            loanSelect.onchange=()=>{const l=available.find(x=>String(x.id)===String(loanSelect.value));if(l){amountInput.value=Number(l.emi_amount);principalInput.value=Number(l.emi_amount);updateHint();}};
+            statusInput.onchange=()=>{const unpaid=statusInput.value==="unpaid"; if(unpaid){$("bulkPaymentDate").value="";principalInput.value="0";}else if(!$("bulkPaymentDate").value){$("bulkPaymentDate").value=today();principalInput.value=amountInput.value;} updateHint();};
+            $("recordForm").onsubmit=async e=>{
+                e.preventDefault(); const form=e.target,b=form.querySelector("button.primary"),d=Object.fromEntries(new FormData(form));
+                const l=loans.find(x=>String(x.id)===String(d.loan_id)); if(!l)return notify("Loan not found.");
+                const raw=d.installment_numbers.split(",").map(x=>x.trim()).filter(Boolean);
+                if(!raw.length||raw.some(x=>!/^\d+$/.test(x)))return notify("Enter valid EMI numbers separated by commas.");
+                const nums=raw.map(Number); if(nums.some(n=>n<1||n>Number(l.total_installments)))return notify("One or more EMI numbers are outside the allowed schedule.");
+                if(new Set(nums).size!==nums.length)return notify("Duplicate EMI numbers entered.");
+                if(payments.some(p=>String(p.loan_id)===String(l.id)&&nums.includes(Number(p.installment_number))))return notify("One or more EMI numbers are already recorded for this loan.");
+                const amount=Number(d.amount), principal=Number(d.principal_paid_amount||0), extra=Number(d.extra_principal_amount||0), fee=Number(d.late_fee_amount||0), original=d.original_amount===""?null:Number(d.original_amount);
+                if(!Number.isFinite(amount)||amount<0||!Number.isFinite(principal)||principal<0||!Number.isFinite(extra)||extra<0||!Number.isFinite(fee)||fee<0||(original!==null&&(!Number.isFinite(original)||original<0)))return notify("Enter valid payment amounts.");
+                if(d.payment_status==="paid"&&amount===0&&!String(d.note||"").trim())return notify("For a ₹0 adjusted EMI, add its original payment reference / UTR in Description.");
+                if(d.payment_status==="paid"&&amount>0&&!d.payment_date)return notify("Enter the actual Payment Date for paid EMI records.");
+                if(d.payment_status==="unpaid"&&(principal>0||extra>0||fee>0||original!==null||d.payment_reference))return notify("Unpaid EMI records cannot include a received payment allocation. Save payment details when marking Paid.");
+                if(d.payment_status==="paid"&&principal>amount)return notify("Principal allocated per EMI cannot exceed its EMI amount. Add any extra principal separately.");
+                if(nums.length>remainingInstallments(l))return notify("Number of EMI entries exceeds remaining installments.");
+                const principalTotal=(d.payment_status==="paid"?principal*nums.length:0)+extra;
+                if(loanPaid(l.id)+principalTotal>Number(l.total_payable??l.amount??0)+0.000001)return notify("Principal allocation exceeds the remaining loan balance.");
+                if(original!==null&&original+0.000001<principalTotal+fee)return notify("Original transaction amount must cover EMI principal, extra principal and late fee allocations.");
+                const hasGroup=d.payment_status==="paid"&&(original!==null||extra>0||fee>0||String(d.payment_reference||"").trim());
+                b.disabled=true;b.textContent="Saving...";
+                let groupId=null;
+                try{
+                    if(hasGroup){
+                        const groupPayload={loan_id:l.id,user_id:currentUser.id,original_amount:original??(principal*nums.length+extra+fee),payment_date:d.payment_date,utr:String(d.payment_reference||"").trim()||null,late_fee_amount:fee,extra_principal_amount:extra,note:String(d.note||"").trim()||null};
+                        const {data:gd,error:ge}=await db.from("loan_payment_groups").insert(groupPayload).select("id").single(); if(ge)throw ge; groupId=gd.id;
+                    }
+                    const records=nums.map(number=>({loan_id:l.id,installment_number:number,emi_date:d.emi_date||null,amount,principal_paid_amount:d.payment_status==="paid"?principal:0,payment_status:d.payment_status,payment_date:d.payment_status==="paid"?(d.payment_date||null):null,note:d.note||"",payment_reference:String(d.payment_reference||"").trim()||null,payment_group_id:groupId,payment_frequency:frequency(l),user_id:currentUser.id}));
+                    const {error}=await db.from("emi_payments").insert(records); if(error)throw error;
+                    closeModal();notify(`${records.length} EMI record(s) saved. Principal allocated: ${money(principalTotal)}. Late fee kept separate.`);await loadData();
+                }catch(err){
+                    if(groupId){const cleanup=await db.from("loan_payment_groups").delete().eq("id",groupId).eq("user_id",currentUser.id);if(cleanup.error)console.error("Payment group cleanup failed",cleanup.error);}
+                    console.error(err);notify(err.message||"Unable to save EMI records.");b.disabled=false;b.textContent="Save EMI Record(s)";
                 }
             };
         }
@@ -2464,7 +2273,7 @@ ${escapeHTML(l.loan_name || "Loan")}
                         currentUser = null;
                         savings = [];
                         loans = [];
-                        payments = [];
+                        payments = []; paymentGroups = [];
 
                         if (!recoveryMode) {
                             $("app").classList.add("hidden");
