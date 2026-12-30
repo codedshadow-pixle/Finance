@@ -2277,13 +2277,14 @@ ${escapeHTML(l.loan_name || "Loan")}
 <input id="paymentFrequency" value="${frequencyLabel(available[0])}" disabled>
 </div>
 <div class="field">
-<label>Installment Number</label>
-<input name="installment_number" id="installmentNumber" type="number" min="1" step="1" max="${Number(available[0].total_installments)}" placeholder="Enter installment number (e.g. 5)" required>
-<small class="muted">Enter the actual EMI installment number manually.</small>
+<label>EMI Installment Numbers</label>
+<input name="installment_numbers" id="installmentNumbers" type="text" inputmode="numeric" placeholder="Example: 10, 11, 12" autocomplete="off" required>
+<small class="muted">Enter multiple installment numbers separated by commas. Each number will be saved as a separate EMI payment.</small>
 </div>
 <div class="field">
-<label>EMI Amount Paid (₹)</label>
+<label>EMI Amount (₹) — per installment</label>
 <input name="amount" id="paymentAmount" type="number" min=".01" step=".01" value="${Number(available[0].emi_amount)}" required>
+<small class="muted" id="paymentTotalHint">Enter installment numbers to calculate the total payment.</small>
 </div>
 <div class="field">
 <label>Payment Date</label>
@@ -2291,46 +2292,113 @@ ${escapeHTML(l.loan_name || "Loan")}
 </div>
 <div class="field">
 <label>Payment Reference / Note</label>
-<input name="note" placeholder="Example: 5th EMI paid">
+<input name="note" placeholder="Example: Multiple EMIs paid together">
 </div>
-<button class="primary">Save EMI Payment</button>
+<button class="primary" type="submit">Save EMI Payments</button>
 </form>`);
 
-            $("paymentLoan").onchange = e => {
-                const l = available.find(x => String(x.id) === String(e.target.value));
+            const loanSelect = $("paymentLoan");
+            const installmentInput = $("installmentNumbers");
+            const amountInput = $("paymentAmount");
+            const totalHint = $("paymentTotalHint");
+
+            const parseInstallmentNumbers = value => value
+                .split(",")
+                .map(x => x.trim())
+                .filter(Boolean)
+                .map(x => /^\d+$/.test(x) ? Number(x) : NaN);
+
+            const updatePaymentHint = () => {
+                const l = available.find(x => String(x.id) === String(loanSelect.value));
+                const nums = parseInstallmentNumbers(installmentInput.value);
+                const amount = Number(amountInput.value);
+                if (!l || !installmentInput.value.trim()) {
+                    totalHint.textContent = "Enter installment numbers to calculate the total payment.";
+                    return;
+                }
+                if (nums.some(n => !Number.isInteger(n) || n < 1)) {
+                    totalHint.textContent = "Use valid installment numbers separated by commas.";
+                    return;
+                }
+                const total = nums.length * (Number.isFinite(amount) ? amount : 0);
+                totalHint.textContent = `${nums.length} installment(s) × ${money(amount || 0)} = ${money(total)} total`;
+            };
+
+            loanSelect.onchange = () => {
+                const l = available.find(x => String(x.id) === String(loanSelect.value));
                 if (l) {
                     $("paymentFrequency").value = frequencyLabel(l);
-                    $("paymentAmount").value = Number(l.emi_amount);
-                    $("installmentNumber").value = "";
-                    $("installmentNumber").max = Number(l.total_installments);
+                    amountInput.value = Number(l.emi_amount);
+                    installmentInput.value = "";
+                    updatePaymentHint();
                 }
             };
+            installmentInput.oninput = updatePaymentHint;
+            amountInput.oninput = updatePaymentHint;
 
             $("recordForm").onsubmit = async e => {
                 e.preventDefault();
 
-                const d = Object.fromEntries(new FormData(e.target));
-                d.amount = Number(d.amount);
-                d.installment_number = Number(d.installment_number);
-
+                const form = e.target;
+                const button = form.querySelector("button.primary");
+                const d = Object.fromEntries(new FormData(form));
                 const l = loans.find(x => String(x.id) === String(d.loan_id));
                 if (!l) return notify("Loan not found.");
 
-                if (!Number.isInteger(d.installment_number) || d.installment_number < 1) return notify("Enter a valid installment number.");
-                if (d.installment_number > Number(l.total_installments)) return notify("Installment number exceeds total installments.");
+                const rawNumbers = d.installment_numbers.split(",").map(x => x.trim()).filter(Boolean);
+                if (!rawNumbers.length) return notify("Enter at least one EMI installment number.");
+                if (rawNumbers.some(x => !/^\d+$/.test(x))) return notify("Enter valid EMI numbers separated by commas, e.g. 10, 11.");
 
-                if (payments.some(p => String(p.loan_id) === String(l.id) && Number(p.installment_number) === d.installment_number)) {
-                    return notify("This EMI installment is already recorded.");
+                const installmentNumbers = rawNumbers.map(Number);
+                if (installmentNumbers.some(n => !Number.isInteger(n) || n < 1 || n > Number(l.total_installments))) {
+                    return notify("One or more installment numbers are outside the allowed range.");
+                }
+                if (new Set(installmentNumbers).size !== installmentNumbers.length) {
+                    return notify("Duplicate installment numbers entered. Each EMI number must be unique.");
                 }
 
-                if (!Number.isFinite(d.amount) || d.amount <= 0 || d.amount > remainingAmount(l)) {
-                    return notify("Check EMI amount against remaining loan.");
+                const existingNumbers = new Set(payments
+                    .filter(p => String(p.loan_id) === String(l.id))
+                    .map(p => Number(p.installment_number)));
+                if (installmentNumbers.some(n => existingNumbers.has(n))) {
+                    return notify("One or more EMI installment numbers are already recorded for this loan.");
                 }
 
-                d.loan_id = l.id;
-                d.payment_frequency = frequency(l);
+                const amount = Number(d.amount);
+                if (!Number.isFinite(amount) || amount <= 0) return notify("Enter a valid EMI amount.");
 
-                await insert("emi_payments", d);
+                const totalAmount = amount * installmentNumbers.length;
+                if (totalAmount > remainingAmount(l) + 0.000001) {
+                    return notify("Combined EMI amount exceeds the remaining loan balance.");
+                }
+                if (installmentNumbers.length > remainingInstallments(l)) {
+                    return notify("Number of EMI entries exceeds the remaining installments.");
+                }
+
+                const records = installmentNumbers.map(number => ({
+                    loan_id: l.id,
+                    installment_number: number,
+                    amount,
+                    payment_date: d.payment_date,
+                    note: d.note,
+                    payment_frequency: frequency(l),
+                    user_id: currentUser.id
+                }));
+
+                button.disabled = true;
+                button.textContent = "Saving...";
+                try {
+                    const { error } = await db.from("emi_payments").insert(records);
+                    if (error) throw error;
+                    closeModal();
+                    notify(`${records.length} EMI payment(s) recorded successfully. Total: ${money(totalAmount)}`);
+                    await loadData();
+                } catch (err) {
+                    console.error(err);
+                    notify(err.message || "Unable to save EMI payments.");
+                    button.disabled = false;
+                    button.textContent = "Save EMI Payments";
+                }
             };
         }
 
