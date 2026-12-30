@@ -163,6 +163,17 @@
             margin-bottom: 35px
         }
 
+        .mobile-nav-toggle {
+            display: none;
+            border: 0;
+            border-radius: 9px;
+            background: #eef1f7;
+            color: #243047;
+            font-size: 24px;
+            line-height: 1;
+            padding: 8px 13px;
+        }
+
         .nav button {
             display: block;
             width: 100%;
@@ -538,29 +549,30 @@
             }
         }
 
-        @media(max-width:700px) {
+        @media(max-width:900px) {
             .sidebar {
                 position: relative;
                 width: 100%;
                 height: auto;
-                padding: 15px
+                padding: 13px 15px;
+                box-sizing: border-box;
+                border-right: 0;
+                border-bottom: 1px solid var(--border);
             }
 
-            .sidebar .logo {
-                margin-bottom: 12px
-            }
-
-            .nav {
+            .sidebar-topline {
                 display: flex;
-                overflow-x: auto;
-                gap: 5px
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
             }
 
-            .nav button {
-                white-space: nowrap;
-                width: auto;
-                margin: 0
-            }
+            .sidebar .logo { margin-bottom: 0; }
+            .mobile-nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
+            .nav { display: none; flex-direction: column; gap: 5px; margin-top: 12px; }
+            .nav.open { display: flex; }
+            .nav button { width: 100%; margin: 0; text-align: left; }
+            .sidebar-footer { display: none; }
 
             .main {
                 margin: 0;
@@ -664,15 +676,18 @@
 
     <div id="app" class="hidden">
         <aside class="sidebar">
-            <div class="logo"><span class="logo-icon">M</span>MoneyTrack</div>
-            <nav class="nav">
+            <div class="sidebar-topline">
+                <div class="logo"><span class="logo-icon">M</span>MoneyTrack</div>
+                <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false" onclick="toggleMobileNav()">☰</button>
+            </div>
+            <nav class="nav" id="mainNavigation">
                 <button class="active" data-page="dashboard">▦ Overview</button>
                 <button data-page="savings">◈ Savings</button>
                 <button data-page="loans">▤ My Loans</button>
                 <button data-page="payments">↗ EMI Payments</button>
                 <button data-page="transactions">⇄ Transactions</button>
             </nav>
-            <div style="position:absolute;bottom:20px;color:#8992a5;font-size:12px">MoneyTrack Finance Manager</div>
+            <div class="sidebar-footer" style="position:absolute;bottom:20px;color:#8992a5;font-size:12px">MoneyTrack Finance Manager</div>
         </aside>
 
         <main class="main">
@@ -921,6 +936,19 @@
             return String(value || "Cash").trim() || "Cash";
         }
 
+        // Format transaction amounts with Indian-style commas while typing (e.g. 1,00,000).
+        function formatAmountInput(input) {
+            const raw = String(input.value || "").replace(/[^\d.]/g, "");
+            const parts = raw.split(".");
+            const whole = (parts.shift() || "").replace(/^0+(?=\d)/, "");
+            const grouped = whole.replace(/\B(?=(\d{2})+(\d)(?!\d))/g, ",");
+            input.value = grouped + (raw.includes(".") ? "." + parts.join("").slice(0, 2) : "");
+        }
+
+        function parseAmountInput(value) {
+            return Number(String(value ?? "").replace(/,/g, "").trim());
+        }
+
         function transactionDelta(x) {
             return x.type === "deposit" ? Number(x.amount) : -Number(x.amount);
         }
@@ -1010,10 +1038,24 @@
             return a;
         }
 
+        function toggleMobileNav() {
+            const nav = $("mainNavigation");
+            const toggle = $("mobileNavToggle");
+            if (!nav || !toggle) return;
+            const isOpen = nav.classList.toggle("open");
+            toggle.setAttribute("aria-expanded", String(isOpen));
+            toggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+            toggle.textContent = isOpen ? "×" : "☰";
+        }
+
         document.querySelectorAll("[data-page]").forEach(b => {
             b.onclick = () => {
                 currentPage = b.dataset.page;
                 document.querySelectorAll("[data-page]").forEach(x => x.classList.toggle("active", x === b));
+                const nav = $("mainNavigation");
+                const toggle = $("mobileNavToggle");
+                if (nav) nav.classList.remove("open");
+                if (toggle) { toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-label", "Open navigation"); toggle.textContent = "☰"; }
                 render();
             };
         });
@@ -1105,7 +1147,7 @@ ${loans.length ? loans.map(l => {
             const { previousDay } = currentMonthRange();
             openModal("Add Another Account", `
 <form id="addAccountForm">
-<div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" maxlength="100" placeholder="Select or type bank / account name" required>${bankDatalist()}</div>
+<div class="field"><label>Bank / Account Name or Account Nickname</label><input name="account_name" list="indianBankSuggestions" maxlength="100" placeholder="e.g. BOB - Account 1 or BOB - Account 2" required>${bankDatalist()}<small class="muted">For multiple accounts at the same bank, use a different nickname for each account.</small></div>
 <div class="field"><label>Opening Balance (₹)</label><input name="amount" type="number" min="0" step=".01" value="0" required></div>
 <div class="field"><label>Balance Effective Date</label><input name="transaction_date" type="date" value="${escapeHTML(previousDay)}" required></div>
 <div class="field"><label>Description</label><input name="description" value="Opening Balance" required></div>
@@ -1169,6 +1211,49 @@ ${loans.length ? loans.map(l => {
             const totalDeposited = savings.filter(x => x.type === "deposit").reduce((t,x) => t + Number(x.amount), 0);
             const totalWithdrawn = savings.filter(x => x.type === "withdrawal").reduce((t,x) => t + Number(x.amount), 0);
             const { start, end } = currentMonthRange();
+
+            // Names like "BOB - Account 1" and "BOB - Account 2" share one bank heading,
+            // but retain separate balances and transaction lists. A plain bank name is Account 1.
+            const accountInfo = value => {
+                const raw = normalizeAccount(value);
+                if (raw.toLowerCase() === "cash") return { bank: "Cash", label: "Cash", key: "cash" };
+                const match = raw.match(/^(.*?)\s*(?:[-–—:]\s*)?Account\s*(\d+)$/i);
+                if (match && match[1].trim()) return { bank: match[1].trim(), label: "Account " + match[2], key: raw.toLowerCase() };
+                return { bank: raw, label: "Account 1", key: raw.toLowerCase() };
+            };
+
+            const summaryBanks = new Map();
+            for (const item of summaries) {
+                const info = accountInfo(item.account);
+                if (!summaryBanks.has(info.bank)) summaryBanks.set(info.bank, []);
+                summaryBanks.get(info.bank).push({ ...item, label: info.label });
+            }
+            const summaryHTML = [...summaryBanks.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([bank, accounts]) => `
+<div class="panel" style="margin-top:12px">
+<div class="panel-head"><h3>${escapeHTML(bank)}</h3><span class="muted">${accounts.length} account(s)</span></div>
+<div class="table-wrap"><table>
+<tr><th>Account</th><th>Opening Balance</th><th>Credit (+)</th><th>Debit (−)</th><th>Month Closing</th><th>Current Balance</th><th>Actions</th></tr>
+${accounts.sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true})).map(x => `<tr><td><b>${escapeHTML(x.label)}</b></td><td>${money(x.opening)}</td><td>${money(x.credited)}</td><td>${money(x.debited)}</td><td><b>${money(x.closing)}</b></td><td><b>${money(x.current)}</b></td><td><div class="actions"><button class="secondary" onclick="manageOpeningBalance(decodeURIComponent('${encodeURIComponent(x.account)}'))">${x.openingEntryId !== null ? "Edit Opening" : "Add Opening"}</button>${x.account !== "Cash" ? `<button class="danger" onclick="deleteSavingsAccount(decodeURIComponent('${encodeURIComponent(x.account)}'))">Delete Account</button>` : `<span class="muted">Default account</span>`}</div></td></tr>`).join("")}
+</table></div></div>`).join("");
+
+            const transactionBanks = new Map();
+            for (const item of savings) {
+                const info = accountInfo(item.account_name);
+                if (!transactionBanks.has(info.bank)) transactionBanks.set(info.bank, new Map());
+                const accounts = transactionBanks.get(info.bank);
+                if (!accounts.has(info.key)) accounts.set(info.key, { label: info.label, rows: [] });
+                accounts.get(info.key).rows.push(item);
+            }
+            const transactionHTML = [...transactionBanks.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([bank, accounts]) => `
+<div class="panel" style="margin-top:12px">
+<div class="panel-head"><h3>${escapeHTML(bank)}</h3><span class="muted">${[...accounts.values()].reduce((n,a) => n + a.rows.length, 0)} transaction(s)</span></div>
+${[...accounts.values()].sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true})).map(account => `
+<div style="margin-top:12px;border:1px solid var(--border,#e5e7eb);border-radius:12px;overflow:hidden">
+<div style="padding:11px 14px;background:var(--soft,#f8fafc);display:flex;justify-content:space-between;gap:10px;align-items:center"><b>${escapeHTML(account.label)}</b><span class="muted">${account.rows.length} transaction(s)</span></div>
+<div class="table-wrap"><table><tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th><th>Action</th></tr>
+${[...account.rows].sort((a,b) => String(b.transaction_date).localeCompare(String(a.transaction_date))).map(x => `<tr><td>${escapeHTML(x.transaction_date)}</td><td>${escapeHTML(x.description || "-")}</td><td>${escapeHTML(x.type)}</td><td>${money(x.amount)}</td><td><div class="actions"><button class="secondary" onclick="editSavings('${escapeHTML(x.id)}')">Edit</button><button class="danger" onclick="deleteSavings('${escapeHTML(x.id)}')">Delete</button></div></td></tr>`).join("")}</table></div></div>`).join("")}
+</div>`).join("");
+
             return `
 <div class="panel">
 <div class="panel-head"><h3>My Savings</h3><div class="actions"><button class="secondary" onclick="bulkSavingsModal()">+ Bulk Entry</button><button class="primary" onclick="savingModal()">+ Add Transaction</button></div></div>
@@ -1179,21 +1264,15 @@ ${stat("Total Withdrawn", money(totalWithdrawn), "All recorded debits", "−")}
 ${stat("Bank Accounts", getSavingsAccounts().filter(a => a !== "Cash").length, "Cash counted separately", "▣")}
 </div>
 <div class="panel-head" style="margin-top:22px"><h3>Monthly Carry-Forward · ${escapeHTML(start)} to ${escapeHTML(end)}</h3><button class="primary" onclick="addSavingsAccount()">+ Add Another Account</button></div>
-<p class="muted">Opening balance is carried forward from the previous month's closing balance. Credits add to it; debits subtract from it. New accounts added here will also appear in the transaction account list.</p>
-<div class="table-wrap"><table>
-<tr><th>Account</th><th>Opening Balance</th><th>Credit (+)</th><th>Debit (−)</th><th>Month Closing</th><th>Current Balance</th><th>Opening Balance Action</th></tr>
-${summaries.map(x => `<tr><td><b>${escapeHTML(x.account)}</b></td><td>${money(x.opening)}</td><td>${money(x.credited)}</td><td>${money(x.debited)}</td><td><b>${money(x.closing)}</b></td><td><b>${money(x.current)}</b></td><td><div class="actions"><button class="secondary" onclick="manageOpeningBalance(decodeURIComponent('${encodeURIComponent(x.account)}'))">${x.openingEntryId !== null ? "Edit Opening" : "Add Opening"}</button>${x.account !== "Cash" ? `<button class="danger" onclick="deleteSavingsAccount(decodeURIComponent('${encodeURIComponent(x.account)}'))">Delete Account</button>` : `<span class="muted">Default account</span>`}</div></td></tr>`).join("") || '<tr><td colspan="7" class="empty">No accounts available.</td></tr>'}
-</table></div>
-<p class="muted" style="margin-top:10px">For a bank balance that existed before you started tracking it, add one Deposit transaction using that bank and the date on which the opening balance applies. Example: 01/12/2026.</p>
+<p class="muted">Accounts are grouped by bank. Each bank shows Account 1, Account 2, etc. separately, with its own balance and transactions. Use consistent names such as “BOB - Account 1” and “BOB - Account 2”. Cash stays separate.</p>
+${summaryHTML || '<p class="empty">No accounts available.</p>'}
+<p class="muted" style="margin-top:10px">For a bank balance that existed before you started tracking it, add an opening balance for that specific account. Each account carries forward independently.</p>
 </div>
 <div class="panel">
 <h3>All Savings Transactions</h3>
-<div class="table-wrap"><table>
-<tr><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Amount</th><th>Action</th></tr>
-${savings.map(x => `
-<tr><td>${escapeHTML(x.transaction_date)}</td><td>${escapeHTML(normalizeAccount(x.account_name))}</td><td>${escapeHTML(x.description || "-")}</td><td>${escapeHTML(x.type)}</td><td>${money(x.amount)}</td>
-<td><div class="actions"><button class="secondary" onclick="editSavings('${escapeHTML(x.id)}')">Edit</button><button class="danger" onclick="deleteSavings('${escapeHTML(x.id)}')">Delete</button></div></td></tr>`).join("") || '<tr><td colspan="6" class="empty">No savings records.</td></tr>'}
-</table></div></div>`;
+<p class="muted">Transactions are grouped by bank, then by individual account.</p>
+${transactionHTML || '<p class="empty">No savings records.</p>'}
+</div>`;
         }
 
         function bulkSavingsModal() {
@@ -1201,14 +1280,14 @@ ${savings.map(x => `
             const rowHTML = () => `
 <div class="bulk-row" style="display:grid;grid-template-columns:1fr 1.25fr 1.25fr 1.4fr auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid #e5e7eb">
 <div class="field"><label>Date / तारीख</label><input type="date" name="transaction_date" value="${today()}" required></div>
-<div class="field"><label>Account / खाता</label><input name="account_name" list="bulkAccountSuggestions" value="" maxlength="100" placeholder="Select account / खाता चुनें" required></div>
+<div class="field"><label>Account / खाता</label><input name="account_name" list="bulkAccountSuggestions" value="" maxlength="100" placeholder="e.g. BOB - Account 1" required></div>
 <div class="field"><label>Detected transaction / पहचाना गया लेन-देन</label><input class="bulk-detected-summary" type="text" value="Import PDF/CSV to detect credit/debit and amount" readonly><input type="hidden" name="type" value=""><input type="hidden" name="amount" value=""></div>
 <div class="field"><label>Description / विवरण (optional)</label><input name="description" maxlength="200" placeholder="Description (optional)"></div>
 <button type="button" class="danger" onclick="this.closest('.bulk-row').remove()" title="Remove row">×</button>
 </div>`;
             openModal("Bulk Transaction Entry", `
-<p class="muted"><b>Hinglish:</b> Ek saath multiple Credit aur Debit entries add karein. Har row ke liye account manually choose karein; ek hi save mein different bank accounts ki entries add ho sakti hain. Existing accounts suggestions mein milenge, ya aap naya account name type kar sakte hain. Sirf transaction details li jaati hain—account number, mobile number, IFSC ya personal banking details nahi.</p>
-<p class="muted"><b>English:</b> Add multiple credit and debit transactions together. Select an account manually for each row; one bulk save can include transactions from different accounts. Existing accounts appear as suggestions, and you can type a new account name. Only transaction details are collected—no account number, mobile number, IFSC or other personal banking details.</p>
+<p class="muted"><b>Hinglish:</b> Ek saath multiple Credit aur Debit entries add karein. Har row ke liye account manually choose karein; ek hi save mein different bank accounts ki entries add ho sakti hain. Agar ek hi bank mein 2 accounts hain, unhe alag rakhne ke liye unique naam likhein, jaise “BOB - Account 1” aur “BOB - Account 2”. Existing accounts suggestions mein milenge, ya aap naya account name type kar sakte hain. Sirf transaction details li jaati hain—account number, mobile number, IFSC ya personal banking details nahi.</p>
+<p class="muted"><b>English:</b> Add multiple credit and debit transactions together. Select an account manually for each row; one bulk save can include transactions from different accounts. If you have two accounts at the same bank, use unique names such as “BOB - Account 1” and “BOB - Account 2” to keep them separate. Existing accounts appear as suggestions, and you can type a new account name. Only transaction details are collected—no account number, mobile number, IFSC or other personal banking details.</p>
 <datalist id="bulkAccountSuggestions">${getSavingsAccounts().map(a => `<option value="${escapeHTML(a)}"></option>`).join("")}${INDIAN_BANKS.map(a => `<option value="${escapeHTML(a)}"></option>`).join("")}</datalist>
 <div class="panel" style="padding:12px;margin:12px 0;background:#f8faff;border:1px solid #dce5ff">
 <strong>Import Bank Statement (PDF / CSV)</strong>
@@ -1396,16 +1475,18 @@ ${savings.map(x => `
 <form id="recordForm">
 <div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" value="Cash" maxlength="100" placeholder="Select or type bank / account name" required>${bankDatalist()}</div>
 <div class="field"><label>Transaction Type</label><select name="type"><option value="deposit">Deposit / Credit (+)</option><option value="withdrawal">Withdrawal / Debit (−)</option></select></div>
-<div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" required></div>
+<div class="field"><label>Amount (₹)</label><input name="amount" type="text" inputmode="decimal" placeholder="e.g. 1,00,000" autocomplete="off" required></div>
 <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${today()}" required></div>
 <div class="field"><label>Description</label><input name="description" placeholder="Opening balance / Salary / Expense"></div>
 <button class="primary">Save Transaction</button>
 </form>`);
+            const amountInput = $("recordForm").elements.amount;
+            amountInput.addEventListener("input", () => formatAmountInput(amountInput));
             $("recordForm").onsubmit = async e => {
                 e.preventDefault();
                 const d = Object.fromEntries(new FormData(e.target));
                 d.account_name = normalizeAccount(d.account_name);
-                d.amount = Number(d.amount);
+                d.amount = parseAmountInput(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
                 if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, d.transaction_date)) return notify("Insufficient balance in the selected account on this date.");
                 await insert("savings_transactions", d);
@@ -1420,15 +1501,17 @@ ${savings.map(x => `
 <form id="editSavingsForm">
 <div class="field"><label>Bank / Account Name</label><input name="account_name" list="indianBankSuggestions" value="${escapeHTML(normalizeAccount(entry.account_name))}" maxlength="100" required>${bankDatalist()}</div>
 <div class="field"><label>Transaction Type</label><select name="type"><option value="deposit" ${entry.type === "deposit" ? "selected" : ""}>Deposit / Credit (+)</option><option value="withdrawal" ${entry.type === "withdrawal" ? "selected" : ""}>Withdrawal / Debit (−)</option></select></div>
-<div class="field"><label>Amount (₹)</label><input name="amount" type="number" min=".01" step=".01" value="${Number(entry.amount)}" required></div>
+<div class="field"><label>Amount (₹)</label><input name="amount" type="text" inputmode="decimal" value="${Number(entry.amount).toLocaleString("en-IN", {maximumFractionDigits: 2})}" autocomplete="off" required></div>
 <div class="field"><label>Date</label><input name="transaction_date" type="date" value="${escapeHTML(entry.transaction_date)}" required></div>
 <div class="field"><label>Description</label><input name="description" value="${escapeHTML(entry.description || "")}" placeholder="Description"></div>
 <button class="primary">Update Transaction</button></form>`);
+            const amountInput = $("editSavingsForm").elements.amount;
+            amountInput.addEventListener("input", () => formatAmountInput(amountInput));
             $("editSavingsForm").onsubmit = async e => {
                 e.preventDefault();
                 const f = e.target, b = f.querySelector("button.primary");
                 const d = Object.fromEntries(new FormData(f));
-                d.account_name = normalizeAccount(d.account_name); d.amount = Number(d.amount);
+                d.account_name = normalizeAccount(d.account_name); d.amount = parseAmountInput(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
                 if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, d.transaction_date, id)) return notify("Insufficient balance in the selected account on this date.");
                 b.disabled = true; b.textContent = "Updating...";
@@ -2052,39 +2135,64 @@ ${providerSections || '<div class="panel empty">No payments recorded.</div>'}
         /* TRANSACTIONS */
 
         function transactionsPage() {
-            const rows = [
-                ...savings.map(x => ({
-                    id: x.id, table: "savings", date: x.transaction_date,
-                    type: x.type, desc: `${normalizeAccount(x.account_name)} · ${x.description || "-"}`, amount: x.amount
-                })),
-                ...payments.map(x => ({
-                    id: x.id, table: "payment", date: x.payment_date,
-                    type: "EMI Payment", desc: x.note, amount: x.amount,
-                    installment: x.installment_number
-                }))
-            ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            const savingsRows = savings.map(x => ({
+                id: x.id, table: "savings", date: x.transaction_date,
+                type: x.type, account: normalizeAccount(x.account_name),
+                desc: x.description || "-", amount: x.amount
+            }));
+            const paymentsRows = payments.map(x => ({
+                id: x.id, table: "payment", date: x.payment_date,
+                type: "EMI Payment", desc: x.note || (x.installment_number ? "Installment " + x.installment_number : "-"), amount: x.amount,
+                installment: x.installment_number
+            }));
+
+            // Account names such as "BOB - Account 2" are grouped under BOB,
+            // while each numbered account remains a separate transaction section.
+            const accountInfo = name => {
+                const raw = normalizeAccount(name);
+                const match = raw.match(/^(.*?)\s*(?:[-–—:]\s*)?Account\s*(\d+)$/i);
+                if (match && match[1].trim()) {
+                    return { bank: match[1].trim(), account: "Account " + match[2], key: raw.toLowerCase() };
+                }
+                return { bank: raw, account: "Account 1", key: raw.toLowerCase() };
+            };
+            const bankGroups = new Map();
+            for (const row of savingsRows) {
+                const info = accountInfo(row.account);
+                if (!bankGroups.has(info.bank)) bankGroups.set(info.bank, new Map());
+                const accountGroups = bankGroups.get(info.bank);
+                if (!accountGroups.has(info.key)) accountGroups.set(info.key, { label: info.account, rows: [] });
+                accountGroups.get(info.key).rows.push(row);
+            }
+
+            const renderRows = rows => [...rows].sort((a,b) => String(b.date).localeCompare(String(a.date))).map(x => `
+<tr>
+<td>${escapeHTML(x.date)}</td>
+<td>${escapeHTML(x.type)}</td>
+<td>${escapeHTML(x.desc || "-")}</td>
+<td>${money(x.amount)}</td>
+<td><div class="actions">
+<button class="secondary" onclick="${x.table === "savings" ? "editSavings" : "editPayment"}('${escapeHTML(x.id)}')">Edit</button>
+<button class="danger" onclick="${x.table === "savings" ? "deleteSavings" : "deletePayment"}('${escapeHTML(x.id)}')">Delete</button>
+</div></td>
+</tr>`).join("") || '<tr><td colspan="5" class="empty">No transactions found.</td></tr>';
+
+            const bankHTML = [...bankGroups.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([bank, accounts]) => `
+<div class="panel" style="margin-top:14px">
+<div class="panel-head"><h3>${escapeHTML(bank)}</h3><span class="muted">${[...accounts.values()].reduce((n,a) => n + a.rows.length, 0)} transaction(s)</span></div>
+${[...accounts.entries()].sort((a,b) => a[1].label.localeCompare(b[1].label, undefined, {numeric:true})).map(([key, account]) => `
+<div style="margin-top:12px;border:1px solid var(--border,#e5e7eb);border-radius:12px;overflow:hidden">
+<div style="padding:11px 14px;background:var(--soft,#f8fafc);display:flex;justify-content:space-between;gap:10px;align-items:center"><b>${escapeHTML(account.label)}</b><span class="muted">${account.rows.length} transaction(s)</span></div>
+<div class="table-wrap"><table><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Action</th></tr>${renderRows(account.rows)}</table></div>
+</div>`).join("")}
+</div>`).join("");
 
             return `
 <div class="panel">
 <h3>All Transactions</h3>
-<div class="table-wrap">
-<table>
-<tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Action</th></tr>
-${rows.map(x => `
-<tr>
-<td>${escapeHTML(x.date)}</td>
-<td>${escapeHTML(x.type)}</td>
-<td>${escapeHTML(x.desc || (x.installment ? "Installment " + x.installment : "-"))}</td>
-<td>${money(x.amount)}</td>
-<td>
-<div class="actions">
-<button class="secondary" onclick="${x.table === "savings" ? "editSavings" : "editPayment"}('${escapeHTML(x.id)}')">Edit</button>
-<button class="danger" onclick="${x.table === "savings" ? "deleteSavings" : "deletePayment"}('${escapeHTML(x.id)}')">Delete</button>
-</div>
-</td>
-</tr>`).join("") || '<tr><td colspan="5" class="empty">No transactions found.</td></tr>'}
-</table>
-</div>
+<p class="muted">Transactions are separated by bank and then by account. If a bank has two accounts, each account has its own section.</p>
+${bankHTML || '<p class="empty">No bank or cash transactions found.</p>'}
+${paymentsRows.length ? `<div class="panel" style="margin-top:14px"><div class="panel-head"><h3>EMI Payments</h3><span class="muted">${paymentsRows.length} payment(s)</span></div><div class="table-wrap"><table><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Action</th></tr>${renderRows(paymentsRows)}</table></div></div>` : ""}
 </div>`;
         }
 
