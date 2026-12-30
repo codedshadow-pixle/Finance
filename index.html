@@ -949,6 +949,14 @@
             return Number(String(value ?? "").replace(/,/g, "").trim());
         }
 
+        // Compare money in paise to avoid floating-point errors such as
+        // 98.30 being treated as slightly greater than an available 98.30.
+        function exceedsBalance(amount, balance) {
+            const amountPaise = Math.round((Number(amount) + Number.EPSILON) * 100);
+            const balancePaise = Math.round((Number(balance) + Number.EPSILON) * 100);
+            return amountPaise > balancePaise;
+        }
+
         function transactionDelta(x) {
             return x.type === "deposit" ? Number(x.amount) : -Number(x.amount);
         }
@@ -1367,7 +1375,7 @@ ${transactionHTML || '<p class="empty">No savings records.</p>'}
                 for (const x of ordered) {
                     const priorPending = pending.filter(p => p.account_name.toLowerCase() === x.account_name.toLowerCase() && p.transaction_date <= x.transaction_date).reduce((t,p) => t + transactionDelta(p), 0);
                     const available = accountBalance(x.account_name, x.transaction_date) + priorPending;
-                    if (x.type === "withdrawal" && x.amount > available) return notify(`Insufficient balance for ${x.account_name} on ${x.transaction_date}. Check the debit amount or earlier credits.`);
+                    if (x.type === "withdrawal" && exceedsBalance(x.amount, available)) return notify(`Insufficient balance for ${x.account_name} on ${x.transaction_date}. Check the debit amount or earlier credits.`);
                     pending.push(x);
                 }
                 const saveButton = e.target.querySelector("button[type='submit']");
@@ -1488,7 +1496,7 @@ ${transactionHTML || '<p class="empty">No savings records.</p>'}
                 d.account_name = normalizeAccount(d.account_name);
                 d.amount = parseAmountInput(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
-                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, d.transaction_date)) return notify("Insufficient balance in the selected account on this date.");
+                if (d.type === "withdrawal" && exceedsBalance(d.amount, accountBalance(d.account_name, d.transaction_date))) return notify("Insufficient balance in the selected account on this date.");
                 await insert("savings_transactions", d);
             };
         }
@@ -1513,7 +1521,7 @@ ${transactionHTML || '<p class="empty">No savings records.</p>'}
                 const d = Object.fromEntries(new FormData(f));
                 d.account_name = normalizeAccount(d.account_name); d.amount = parseAmountInput(d.amount);
                 if (!Number.isFinite(d.amount) || d.amount <= 0) return notify("Enter a valid amount.");
-                if (d.type === "withdrawal" && d.amount > accountBalance(d.account_name, d.transaction_date, id)) return notify("Insufficient balance in the selected account on this date.");
+                if (d.type === "withdrawal" && exceedsBalance(d.amount, accountBalance(d.account_name, d.transaction_date, id))) return notify("Insufficient balance in the selected account on this date.");
                 b.disabled = true; b.textContent = "Updating...";
                 try {
                     const { data, error } = await db.from("savings_transactions").update(d).eq("id", id).eq("user_id", currentUser.id).select("id");
