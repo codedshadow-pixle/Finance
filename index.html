@@ -7,7 +7,7 @@
     <title>MoneyTrack | Finance Manager</title>
     <link rel="icon"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233867e8'/%3E%3Ctext x='50%25' y='55%25' font-size='40' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='Arial' font-weight='bold'%3EM%3C/text%3E%3C/svg%3E">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <style>
@@ -610,6 +610,204 @@
             .bulk-row { grid-template-columns: 1fr 1fr !important; }
             .bulk-row .field:nth-child(5) { grid-column: 1 / -1; }
         }
+
+        /* MoneyTrack UI refresh — presentation only; existing application logic is unchanged. */
+        :root {
+            --bg: #f6f8fc;
+            --white: #ffffff;
+            --blue: #315fe8;
+            --blue-light: #edf2ff;
+            --green: #138a63;
+            --red: #d94b5b;
+            --text: #182338;
+            --muted: #78849a;
+            --border: #e6ebf3;
+            --surface-soft: #f8faff;
+            --shadow-sm: 0 3px 12px rgba(26, 42, 73, .045);
+            --shadow-md: 0 14px 38px rgba(26, 42, 73, .09);
+        }
+        html { scroll-behavior: smooth; }
+        body {
+            background: radial-gradient(ellipse at 82% 0%, rgba(49,95,232,.055), transparent 32%), var(--bg);
+            color: var(--text);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 14px;
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
+        }
+        button, input, select, textarea { font: inherit; }
+        button { transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease; }
+        button:active { transform: translateY(1px); }
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 3px solid rgba(49,95,232,.18); outline-offset: 2px;
+        }
+        .primary {
+            background: linear-gradient(135deg, #3869ef, #2854d8);
+            color: #fff; border: 1px solid #315fe8; padding: 11px 17px;
+            border-radius: 11px; font-weight: 700; box-shadow: 0 5px 12px rgba(49,95,232,.16);
+        }
+        .primary:hover { box-shadow: 0 8px 18px rgba(49,95,232,.24); filter: brightness(1.025); }
+        .secondary { background: #f2f5fa; color: #34415a; border: 1px solid #e7ebf3; padding: 10px 15px; border-radius: 11px; font-weight: 650; }
+        .secondary:hover { background: #eaf0fa; border-color: #d8e1f0; }
+        .danger { background: #fff2f3; color: #c83e50; border: 1px solid #ffe0e3; padding: 9px 13px; border-radius: 10px; font-weight: 650; }
+        input, select, textarea {
+            width: 100%; padding: 11px 13px; border: 1px solid #dfe5ef; border-radius: 11px;
+            outline: none; background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(20,35,60,.02);
+            transition: border-color .16s ease, box-shadow .16s ease;
+        }
+        input:hover, select:hover, textarea:hover { border-color: #cbd5e5; }
+        input:focus, select:focus, textarea:focus { border-color: #7291f4; box-shadow: 0 0 0 4px rgba(49,95,232,.09); }
+        input:disabled { background: #f5f7fb; color: #78849a; }
+        .auth { padding: 28px; background: radial-gradient(ellipse at 20% 10%, rgba(49,95,232,.11), transparent 38%), radial-gradient(ellipse at 85% 90%, rgba(19,138,99,.07), transparent 35%), var(--bg); }
+        .auth-box {
+            max-width: 450px; padding: 38px; border: 1px solid rgba(225,231,241,.9); border-radius: 24px;
+            box-shadow: 0 24px 70px rgba(25,42,76,.10); background: rgba(255,255,255,.96);
+        }
+        .logo { gap: 11px; font-size: 21px; letter-spacing: -.65px; color: #17233b; }
+        .logo-icon {
+            width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border-radius: 13px;
+            background: linear-gradient(145deg, #4676fa, #244fd2); box-shadow: 0 7px 16px rgba(49,95,232,.22);
+        }
+        .auth h1 { margin: 27px 0 7px; font-size: 27px; letter-spacing: -.8px; }
+        .field { margin: 16px 0; }
+        .field label { color: #34415a; font-size: 12px; letter-spacing: .015em; margin-bottom: 8px; }
+        .link { border-radius: 8px; }
+        .link:hover { background: #f0f4ff; }
+        .sidebar {
+            width: 258px; padding: 25px 17px 22px; background: rgba(255,255,255,.96);
+            border-right: 1px solid #e8edf5; box-shadow: 5px 0 22px rgba(26,42,73,.025);
+            z-index: 8;
+        }
+        .sidebar .logo { margin: 2px 8px 38px; }
+        .nav { display: grid; gap: 6px; }
+        .nav button {
+            display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+            padding: 12px 14px; border: 1px solid transparent; border-radius: 12px;
+            background: transparent; color: #68758b; margin: 0; font-weight: 650; font-size: 13px;
+        }
+        .nav button:hover { color: #315fe8; background: #f5f7ff; }
+        .nav button.active { color: #2f5de2; background: #edf2ff; border-color: #e2eaff; box-shadow: inset 3px 0 #3867e8; }
+        .sidebar-footer { left: 27px; font-size: 11px !important; color: #9aa4b5 !important; letter-spacing: .02em; }
+        .main { margin-left: 258px; padding: 34px clamp(22px, 3vw, 48px) 48px; max-width: 1800px; }
+        .header { min-height: 70px; margin-bottom: 26px; align-items: center; }
+        .header h1 { font-size: clamp(24px, 2.2vw, 30px); letter-spacing: -.9px; font-weight: 760; }
+        .header .muted { margin: 5px 0 0; font-size: 13px; }
+        .profile-button { border: 1px solid #e5eaf2; background: #fff; padding: 6px 10px 6px 7px; border-radius: 14px; box-shadow: var(--shadow-sm); }
+        .profile-button:hover { border-color: #cfd9ec; box-shadow: 0 5px 16px rgba(26,42,73,.08); }
+        .avatar { width: 38px; height: 38px; background: #eaf0ff; color: #315fe8; font-size: 14px; }
+        .profile-info b { color: #27344b; font-size: 13px; }
+        .cards { gap: 16px; }
+        .card, .panel {
+            background: #fff; border: 1px solid #e7ecf4; border-radius: 17px; padding: 21px;
+            box-shadow: var(--shadow-sm); transition: box-shadow .18s ease, border-color .18s ease, transform .18s ease;
+        }
+        .card:hover { border-color: #dce5f4; box-shadow: 0 9px 24px rgba(26,42,73,.07); transform: translateY(-1px); }
+        .card h2 { font-size: clamp(21px, 2vw, 27px); letter-spacing: -.7px; font-weight: 760; margin: 12px 0 5px; }
+        .card small { font-size: 12px; }
+        .card-icon { width: 40px; height: 40px; border-radius: 13px; background: #edf2ff; color: #315fe8; }
+        .panel { margin-top: 18px; }
+        .panel-head { margin-bottom: 17px; align-items: center; }
+        .panel-head h3, .panel h3 { font-size: 16px; letter-spacing: -.25px; font-weight: 730; color: #243149; }
+        .panel-head .muted, .panel-head small { font-size: 12px; }
+        .muted { color: #7c879b; }
+        .table-wrap { border: 1px solid #edf0f5; border-radius: 12px; }
+        table { border-collapse: separate; border-spacing: 0; min-width: 650px; }
+        th, td { padding: 13px 14px; border-bottom: 1px solid #edf0f5; font-size: 12px; vertical-align: middle; }
+        th { background: #f8faff; color: #77849a; font-size: 10px; text-transform: uppercase; letter-spacing: .065em; font-weight: 750; }
+        tr:last-child td { border-bottom: 0; }
+        tbody tr:hover td { background: #fbfcff; }
+        .progress { height: 8px; background: #edf1f7; border-radius: 30px; }
+        .progress span { border-radius: 30px; background: linear-gradient(90deg, #19a777, #48c99a); }
+        .badge { padding: 5px 10px; border-radius: 8px; font-size: 10px; font-weight: 750; letter-spacing: .02em; }
+        .modal-bg { background: rgba(14,24,43,.48); backdrop-filter: blur(5px); padding: 20px; }
+        .modal { max-width: 590px; padding: 27px; border-radius: 20px; box-shadow: 0 24px 80px rgba(9,18,35,.25); }
+        .modal-header { background: #fff; padding-bottom: 15px; border-bottom: 1px solid #edf0f5; margin-bottom: 14px; }
+        .modal h2 { font-size: 20px; letter-spacing: -.5px; }
+        .modal-close-x { width: 36px; height: 36px; background: #f4f6fa; font-size: 24px; }
+        .modal-close-x:hover { background: #e9eef7; }
+        .toast { border: 1px solid rgba(255,255,255,.12); box-shadow: var(--shadow-md); border-radius: 12px; font-weight: 600; }
+        .chart { height: 205px; padding: 16px 5px 0; }
+        .chart-bars { height: 150px; }
+        .chart-bar { border-radius: 7px 7px 2px 2px; }
+        .chart-column small { font-size: 10px; font-weight: 600; }
+        .legend { font-size: 11px; }
+        .empty { background: #fafbfe; border: 1px dashed #dfe6f0; border-radius: 13px; }
+        .actions { gap: 9px; }
+        #content > .panel:first-child { margin-top: 0; }
+        #content .panel .panel { box-shadow: none; background: #fbfcff; }
+        #content .field small { display: inline-block; line-height: 1.5; margin-top: 7px; }
+        #content form { max-width: 100%; }
+        #content hr { border: 0; border-top: 1px solid var(--border); }
+        @media (max-width: 1100px) {
+            .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .main { padding: 26px 22px 40px; }
+        }
+        @media (max-width: 900px) {
+            .sidebar { position: sticky; top: 0; width: 100%; padding: 11px 16px; border-bottom: 1px solid #e8edf5; box-shadow: 0 5px 18px rgba(26,42,73,.045); }
+            .sidebar .logo { margin: 0; font-size: 18px; }
+            .sidebar .logo-icon { width: 36px; height: 36px; border-radius: 11px; }
+            .nav { padding: 5px 0 2px; }
+            .nav button { padding: 11px 13px; }
+            .nav button.active { box-shadow: inset 3px 0 #3867e8; }
+            .main { margin: 0; padding: 23px 18px 40px; }
+            .header { flex-direction: row; align-items: center; margin-bottom: 20px; }
+            .header h1 { font-size: 25px; }
+            .profile-info b { max-width: 125px; }
+        }
+        @media (max-width: 640px) {
+            .auth { padding: 16px; }
+            .auth-box { padding: 25px 21px; border-radius: 20px; }
+            .auth h1 { font-size: 24px; }
+            .main { padding: 19px 13px 32px; }
+            .header { gap: 10px; }
+            .header h1 { font-size: 22px; }
+            .header .muted { font-size: 11px; }
+            .profile-button { padding: 5px 8px 5px 5px; gap: 7px; }
+            .profile-info b { max-width: 85px; font-size: 12px; }
+            .avatar { width: 33px; height: 33px; }
+            .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+            .card { padding: 14px 12px; border-radius: 14px; }
+            .card h2 { font-size: 18px; overflow-wrap: anywhere; }
+            .card small { font-size: 10px; }
+            .card-icon { width: 34px; height: 34px; border-radius: 10px; margin-bottom: 9px; }
+            .panel { padding: 15px 13px; border-radius: 14px; margin-top: 13px; }
+            .panel-head { align-items: flex-start; flex-wrap: wrap; }
+            .panel-head h3, .panel h3 { font-size: 14px; }
+            .actions { width: 100%; }
+            .actions button { flex: 1 1 auto; }
+            .table-wrap { border-radius: 10px; }
+            th, td { padding: 11px 10px; }
+            .modal-bg { padding: 10px; }
+            .modal { padding: 19px 15px; border-radius: 16px; max-height: 94vh; }
+            .modal.modal-fullscreen { padding: 12px; border-radius: 0; }
+            .chart { height: 175px; }
+            .chart-bars { height: 120px; }
+            .nav button { font-size: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+        }
+
+/* MONEYTRACK 2027 — complete visual system refresh */
+:root{--bg:#f3f5f9;--blue:#3567e8;--blue-light:#eaf0ff;--green:#0d9b72;--red:#d94b5b;--text:#18243a;--muted:#7b879a;--border:#e5eaf2;--shadow-sm:0 5px 18px rgba(22,38,66,.045);--shadow-md:0 18px 55px rgba(22,38,66,.16)}
+html{scroll-behavior:smooth}body{background:#f3f5f9;color:#18243a;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em}
+.sidebar{width:272px;background:#111d32;color:#dce5f5;border:0;padding:27px 18px 24px;box-shadow:10px 0 35px rgba(15,28,49,.08)}.sidebar .logo{color:#fff;margin:0 10px 44px;font-size:21px;letter-spacing:-.8px}.sidebar .logo-icon{background:linear-gradient(145deg,#4e86ff,#315bd4);box-shadow:0 8px 22px #315fe84d;border-radius:13px}.sidebar-footer{color:#8493ad!important;left:28px}.nav{display:grid;gap:8px}.nav button{display:flex;align-items:center;gap:13px;padding:14px 15px;color:#9cabc2;background:transparent;border:1px solid transparent;border-radius:12px;font-size:13px;font-weight:620;transition:.2s}.nav button:hover{background:#1b2b46;color:#fff}.nav button.active{background:linear-gradient(100deg,#284a8c,#203b6d);border-color:#35558e;color:#fff;box-shadow:inset 3px 0 #79a2ff,0 8px 20px #07152a55}
+.main{margin-left:272px;max-width:none;padding:34px clamp(22px,3.5vw,58px) 60px}.header{position:sticky;top:0;z-index:6;margin:-34px calc(-1 * clamp(22px,3.5vw,58px)) 30px;padding:23px clamp(22px,3.5vw,58px);background:rgba(243,245,249,.9);backdrop-filter:blur(16px);border-bottom:1px solid #e6ebf2;min-height:92px}.header h1{font-size:28px;font-weight:780;letter-spacing:-1.1px;color:#17243a}.header .muted{font-size:12px;margin-top:5px}.profile-button{border:1px solid #e0e6ef;background:#fff;border-radius:15px;padding:7px 12px 7px 7px;box-shadow:0 4px 14px #1a2c4b0a}.avatar{background:#e7efff;color:#315fe8;border:2px solid #fff;box-shadow:0 0 0 1px #dce5f5}.profile-info b{font-size:13px;color:#25334b}
+.cards{gap:17px}.card,.panel{background:#fff;border:1px solid #e6ebf3;border-radius:19px;box-shadow:0 5px 20px rgba(25,42,70,.035);padding:23px;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}.card{position:relative;overflow:hidden;min-height:150px}.card:after{content:"";position:absolute;width:100px;height:100px;border-radius:50%;right:-43px;top:-45px;background:linear-gradient(135deg,#edf2ff,#f8faff);pointer-events:none}.card:hover{transform:translateY(-3px);border-color:#d5e0f2;box-shadow:0 13px 30px rgba(25,42,70,.08)}.card-icon{position:relative;z-index:1;width:43px;height:43px;border-radius:14px;background:#edf2ff;color:#3567e8;font-size:17px}.card h2{position:relative;z-index:1;font-size:clamp(22px,2vw,29px);font-weight:790;letter-spacing:-1px;margin:15px 0 5px;color:#19263c}.card small{position:relative;z-index:1;font-size:11px;color:#7d899c}.panel{margin-top:20px;padding:24px}.panel-head{margin-bottom:20px}.panel-head h3,.panel h3{font-size:16px;font-weight:760;letter-spacing:-.35px;color:#1e2b42}.panel-head small,.panel-head .muted{font-size:11px;color:#8792a4}.panel .panel{background:#f9fbfe;border-color:#edf1f6;box-shadow:none}
+.primary{background:linear-gradient(135deg,#4779f4,#315fe0);border:0;border-radius:11px;padding:11px 17px;box-shadow:0 5px 12px #3567e829;font-size:12px;font-weight:720;transition:.18s}.primary:hover{transform:translateY(-1px);box-shadow:0 8px 18px #3567e83d}.secondary{background:#f4f6fa;border:1px solid #e5eaf1;border-radius:11px;color:#46546b;font-size:12px;font-weight:650}.danger{border:1px solid #ffe1e4;border-radius:10px}.actions{gap:9px}input,select,textarea{border:1px solid #dfe6f0;border-radius:11px;padding:12px 13px;background:#fff;color:#1c2940;font-size:13px;transition:.18s}input:focus,select:focus,textarea:focus{border-color:#7b9cf2;box-shadow:0 0 0 4px #3567e814}.field label{font-size:11px;text-transform:uppercase;letter-spacing:.055em;color:#627087;font-weight:760}
+.table-wrap{border:1px solid #e9edf4;border-radius:13px;background:#fff}table{min-width:650px;border-collapse:separate;border-spacing:0}th{background:#f6f8fc;color:#7b879a;font-size:10px;letter-spacing:.07em;padding:14px;text-transform:uppercase;border-bottom:1px solid #e9edf4}td{padding:14px;font-size:12px;color:#43516a;border-bottom:1px solid #eff2f6}tbody tr:hover td{background:#f8faff}tr:last-child td{border-bottom:0}.badge{border-radius:8px;padding:5px 9px;font-size:10px;font-weight:750}.progress{height:8px;background:#edf1f6}.progress span{background:linear-gradient(90deg,#0b9c73,#53cba0);border-radius:20px}.modal-bg{background:#101b2d99;backdrop-filter:blur(7px)}.modal{border:1px solid #e9edf4;border-radius:21px;padding:28px;box-shadow:0 28px 90px #08152c40}.modal-header{border-bottom:1px solid #edf0f5;padding-bottom:15px}.modal-close-x{border-radius:11px;background:#f2f5f9}.auth{background:radial-gradient(ellipse at 12% 12%,#dfe9ff 0,transparent 38%),radial-gradient(ellipse at 90% 90%,#e1f5ee 0,transparent 35%),#f4f6fa}.auth-box{border:1px solid #e5eaf2;border-radius:25px;padding:40px;box-shadow:0 25px 75px #1c315017}.auth h1{font-size:29px;letter-spacing:-1px}.chart{border-radius:15px}.empty{background:#f9fbfe;border:1px dashed #d7e0ed}.toast{border-radius:13px;box-shadow:0 12px 32px #17243a26}
+@media(max-width:900px){.sidebar{width:100%;padding:12px 16px;background:#111d32;position:sticky;top:0}.sidebar .logo{margin:0;color:#fff}.nav button{color:#b4c1d5}.nav button.active{box-shadow:inset 3px 0 #79a2ff}.main{margin:0;padding:22px 18px 42px}.header{position:relative;top:auto;margin:-22px -18px 23px;padding:18px;background:#f3f5f9eb;min-height:76px}.header h1{font-size:24px}}
+@media(max-width:640px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{min-height:130px;padding:15px 12px;border-radius:15px}.card h2{font-size:18px}.card small{font-size:9px}.panel{padding:16px 13px;border-radius:15px}.header{gap:8px}.header .muted{font-size:10px}.profile-button{padding:5px 7px}.auth-box{padding:26px 20px}.modal{border-radius:17px}}
+
+
+/* Refined settings, discreet scrollbars, and consistent page scrolling */
+html,body{min-height:100%;overflow-x:hidden}body{overflow-y:auto;scrollbar-width:none}body::-webkit-scrollbar,html::-webkit-scrollbar{width:0;height:0}
+#content,.main,.sidebar,.nav,.table-wrap,.modal,.modal-bg{scrollbar-width:none}#content::-webkit-scrollbar,.main::-webkit-scrollbar,.sidebar::-webkit-scrollbar,.nav::-webkit-scrollbar,.table-wrap::-webkit-scrollbar,.modal::-webkit-scrollbar,.modal-bg::-webkit-scrollbar{width:0;height:0}
+.sidebar{height:100vh;overflow-y:auto;overscroll-behavior:contain}.nav{max-height:calc(100vh - 150px);overflow-y:auto;overscroll-behavior:contain}.main{min-height:100vh;overflow:visible}#content{min-width:0;overflow:visible}.table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.modal-bg{overflow-y:auto}.modal{max-height:calc(100vh - 32px);overflow-y:auto}
+.avatar img,.settings-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}.settings-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}.settings-layout>.panel{margin:0;min-width:0;padding:25px}.settings-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:22px}.settings-section-heading h3{font-size:19px;margin:5px 0 6px}.settings-section-heading .muted{font-size:12px;line-height:1.55}.settings-eyebrow{font-size:9px;font-weight:800;letter-spacing:.13em;color:#8290a5}.settings-heading-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:13px;background:#edf2ff;color:#3567e8;font-size:18px}.settings-profile-summary{display:flex;align-items:center;gap:15px;padding:17px;background:#f7f9fd;border:1px solid #edf1f6;border-radius:15px}.settings-avatar{width:66px;height:66px;flex:0 0 66px;display:grid;place-items:center;overflow:hidden;border-radius:20px;background:#e7efff;color:#315fe8;font-size:25px;font-weight:750}.settings-profile-copy{display:flex;flex-direction:column;gap:4px;min-width:0}.settings-profile-copy strong{font-size:15px;color:#1b2940;overflow-wrap:anywhere}.settings-profile-copy span{font-size:11px;color:#68768d;overflow-wrap:anywhere}.settings-profile-copy small{font-size:10px;color:#96a0af}.settings-photo-actions{display:flex;align-items:center;gap:10px;margin-top:14px}.upload-photo-label{display:inline-flex;align-items:center;cursor:pointer}.settings-divider{height:1px;background:#edf0f5;margin:22px 0}.settings-note{padding:12px 14px;border-radius:11px;background:#f5f8ff;border:1px solid #e8eefb;color:#64728a;font-size:11px;line-height:1.6;margin:12px 0 16px}.settings-subheading{font-size:14px!important;margin:0 0 5px!important}.settings-session-panel{display:flex;justify-content:space-between;align-items:center;gap:15px}.settings-session-panel h3{margin:5px 0}.settings-session-panel .muted{font-size:11px}
+@media(max-width:900px){.sidebar{height:auto;overflow:visible}.nav{max-height:none;overflow-x:auto;overflow-y:hidden;display:flex;white-space:nowrap}.main{min-height:calc(100vh - 100px)}}
+@media(max-width:680px){.settings-layout{grid-template-columns:1fr;gap:13px}.settings-layout>.panel{padding:19px 16px}.settings-session-panel{align-items:flex-start;flex-direction:column}.settings-photo-actions{flex-wrap:wrap}.settings-avatar{width:58px;height:58px;flex-basis:58px}}
+
 </style>
 </head>
 
@@ -686,6 +884,7 @@
                 <button data-page="loans">▤ My Loans</button>
                 <button data-page="payments">↗ EMI Payments</button>
                 <button data-page="transactions">⇄ Transactions</button>
+                <button data-page="settings">⚙ Settings</button>
             </nav>
             <div class="sidebar-footer" style="position:absolute;bottom:20px;color:#8992a5;font-size:12px">MoneyTrack Finance Manager</div>
         </aside>
@@ -701,11 +900,10 @@
                         <span class="avatar" id="headerAvatar">U</span>
                         <span class="profile-info">
                             <b id="headerUsername">User</b>
-                            <small id="userEmail">email</small>
                         </span>
                         <span>⌄</span>
                     </button>
-                    <button class="secondary" id="logout">Logout</button>
+
                 </div>
             </header>
             <div id="content"></div>
@@ -721,6 +919,58 @@
 
         let db = null, currentUser = null, isRegister = false, currentPage = "dashboard";
         let savings = [], loans = [], payments = [], paymentGroups = [], recoveryMode = false;
+        let appLanguage = localStorage.getItem("moneytrack_language") || "en";
+
+        const LANGUAGE_TEXT = {
+            hi: {
+                "Overview":"अवलोकन", "▦ Overview":"▦ अवलोकन", "◈ Savings":"◈ बचत", "▤ My Loans":"▤ मेरे लोन", "↗ EMI Payments":"↗ EMI भुगतान", "⇄ Transactions":"⇄ लेन-देन", "⚙ Settings":"⚙ सेटिंग्स", "Savings":"बचत", "My Loans":"मेरे लोन", "EMI Payments":"EMI भुगतान", "Transactions":"लेन-देन", "Settings":"सेटिंग्स", "Preferences":"पसंद", "Choose how MoneyTrack appears to you.":"MoneyTrack किस भाषा में दिखे, चुनें।", "Manage your registered email address.":"अपने रजिस्टर्ड ईमेल पते को मैनेज करें।", "Manage your username and registered email address.":"अपना यूज़रनेम और रजिस्टर्ड ईमेल पता मैनेज करें।", "Update Username":"यूज़रनेम अपडेट करें", "MoneyTrack Finance Manager":"MoneyTrack वित्त प्रबंधक", "Manage your financial records.":"अपने पैसों का रिकॉर्ड मैनेज करें।", "Logout":"लॉग आउट", "Profile Settings":"प्रोफ़ाइल सेटिंग्स", "Quick Actions":"त्वरित विकल्प", "Add Savings":"बचत जोड़ें", "Add Loan":"लोन जोड़ें", "Record EMI":"EMI दर्ज करें", "Monthly Financial Overview":"मासिक वित्तीय जानकारी", "Last 6 months · Recorded transactions":"पिछले 6 महीने · दर्ज लेन-देन", "Income":"आय", "Expenses":"खर्च", "My Loans Overview":"मेरे लोन की जानकारी", "Active weekly loans":"सक्रिय साप्ताहिक लोन", "Active monthly loans":"सक्रिय मासिक लोन", "No loans added yet.":"अभी तक कोई लोन नहीं जोड़ा गया।", "Username / Full Name":"यूज़रनेम / पूरा नाम", "Registered Email":"रजिस्टर्ड ईमेल", "Save Profile":"प्रोफ़ाइल सेव करें", "Save Settings":"सेटिंग्स सेव करें", "Language":"भाषा", "Account":"अकाउंट", "Change Email":"ईमेल बदलें", "Current Email":"मौजूदा ईमेल", "New Email Address":"नया ईमेल पता", "Update Email":"ईमेल अपडेट करें", "Email confirmation required":"ईमेल की पुष्टि ज़रूरी है", "A confirmation link will be sent by Supabase. Your email changes after confirmation.":"Supabase की ओर से पुष्टि लिंक भेजा जाएगा। पुष्टि के बाद ईमेल बदलेगा।", "Choose how MoneyTrack appears to you.":"MoneyTrack किस भाषा में दिखे, चुनें।", "English":"अंग्रेज़ी", "Hindi":"हिंदी", "Hinglish":"हिंग्लिश", "Settings updated.":"सेटिंग्स सेव हो गईं।", "Please enter a valid new email address.":"कृपया सही नया ईमेल पता डालें।", "Email update request sent. Check your inbox for confirmation.":"ईमेल बदलने का अनुरोध भेज दिया गया है। पुष्टि के लिए इनबॉक्स देखें।", "Please enter a username.":"कृपया यूज़रनेम डालें।", "Profile updated.":"प्रोफ़ाइल अपडेट हो गई।", "Loading your financial records...":"आपका वित्तीय रिकॉर्ड लोड हो रहा है...", "No active loans with remaining installments.":"कोई सक्रिय लोन बाकी किस्तों के साथ उपलब्ध नहीं है।"
+            },
+            hinglish: {
+                "Overview":"Overview", "▦ Overview":"▦ Overview", "◈ Savings":"◈ Savings", "▤ My Loans":"▤ My Loans", "↗ EMI Payments":"↗ EMI Payments", "⇄ Transactions":"⇄ Transactions", "⚙ Settings":"⚙ Settings", "Preferences":"Preferences", "Manage your registered email address.":"Apna registered email address manage karein.", "Manage your username and registered email address.":"Apna username aur registered email address manage karein.", "Update Username":"Username update karein", "Savings":"Savings", "My Loans":"My Loans", "EMI Payments":"EMI Payments", "Transactions":"Transactions", "Settings":"Settings", "MoneyTrack Finance Manager":"MoneyTrack Finance Manager", "Manage your financial records.":"Apne paise ka record manage karein.", "Logout":"Logout", "Profile Settings":"Profile Settings", "Quick Actions":"Quick Actions", "Add Savings":"Savings add karein", "Add Loan":"Loan add karein", "Record EMI":"EMI record karein", "Monthly Financial Overview":"Monthly Financial Overview", "Last 6 months · Recorded transactions":"Last 6 months · Recorded transactions", "Income":"Income", "Expenses":"Expenses", "My Loans Overview":"My Loans Overview", "Active weekly loans":"Active weekly loans", "Active monthly loans":"Active monthly loans", "No loans added yet.":"Abhi tak koi loan add nahi hua.", "Username / Full Name":"Username / Full Name", "Registered Email":"Registered Email", "Save Profile":"Save Profile", "Save Settings":"Save Settings", "Language":"Language", "Account":"Account", "Change Email":"Email change karein", "Current Email":"Current Email", "New Email Address":"New Email Address", "Update Email":"Update Email", "Email confirmation required":"Email confirmation zaroori hai", "A confirmation link will be sent by Supabase. Your email changes after confirmation.":"Supabase confirmation link bhejega. Confirm karne ke baad email change hoga.", "Choose how MoneyTrack appears to you.":"MoneyTrack kis language mein dikhana hai, choose karein.", "English":"English", "Hindi":"Hindi", "Hinglish":"Hinglish", "Settings updated.":"Settings save ho gayi.", "Please enter a valid new email address.":"Valid naya email address enter karein.", "Email update request sent. Check your inbox for confirmation.":"Email update request bhej di hai. Confirmation ke liye inbox check karein.", "Please enter a username.":"Username enter karein.", "Profile updated.":"Profile update ho gayi.", "Loading your financial records...":"Aapka financial record load ho raha hai...", "No active loans with remaining installments.":"Koi active loan nahi hai jisme installments baaki hon."
+            }
+        };
+
+        function translateValue(value) {
+            const map = LANGUAGE_TEXT[appLanguage];
+            if (!map) return value;
+            const trimmed = value.trim();
+            if (!trimmed || !map[trimmed]) return value;
+            return value.replace(trimmed, map[trimmed]);
+        }
+
+        function applyLanguage() {
+            document.documentElement.lang = appLanguage === "hi" ? "hi" : "en";
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            while (walker.nextNode()) nodes.push(walker.currentNode);
+            nodes.forEach(node => {
+                if (node.parentElement?.closest("script,style")) return;
+                if (node.__moneytrackOriginalText === undefined) node.__moneytrackOriginalText = node.nodeValue;
+                node.nodeValue = translateValue(node.__moneytrackOriginalText);
+            });
+            document.querySelectorAll("input[placeholder],textarea[placeholder],button[title],[aria-label]").forEach(el => {
+                ["placeholder", "title", "aria-label"].forEach(attr => {
+                    if (!el.hasAttribute(attr)) return;
+                    const key = "__moneytrackOriginal_" + attr;
+                    if (el[key] === undefined) el[key] = el.getAttribute(attr);
+                    el.setAttribute(attr, translateValue(el[key]));
+                });
+            });
+        }
+
+        async function changeAppLanguage(value) {
+            appLanguage = ["en", "hi", "hinglish"].includes(value) ? value : "en";
+            localStorage.setItem("moneytrack_language", appLanguage);
+            try {
+                if (db && currentUser) {
+                    const { data, error } = await db.auth.updateUser({ data: { preferred_language: appLanguage } });
+                    if (error) throw error;
+                    currentUser = data.user || currentUser;
+                }
+            } catch (err) { console.warn("Language preference sync failed:", err.message); }
+            render();
+            notify(translateValue("Settings updated."));
+        }
 
         const INDIAN_BANKS = [
             "State Bank of India", "Punjab National Bank", "Bank of Baroda", "Canara Bank",
@@ -755,6 +1005,7 @@
         }
 
         function notify(m) {
+            m = translateValue(String(m));
             $("toastRoot").innerHTML = `<div class="toast">${escapeHTML(m)}</div>`;
             setTimeout(() => $("toastRoot").innerHTML = "", 4000);
         }
@@ -773,8 +1024,37 @@
             if (!currentUser) return;
             const n = displayName();
             $("headerUsername").textContent = n;
-            $("userEmail").textContent = currentUser.email || "";
-            $("headerAvatar").textContent = n.trim().charAt(0).toUpperCase() || "U";
+            const emailLabel = $("userEmail");
+            if (emailLabel) emailLabel.textContent = currentUser.email || "";
+            const avatar = $("headerAvatar");
+            if (avatar) {
+                const photo = localStorage.getItem(profilePhotoKey());
+                avatar.innerHTML = photo ? `<img src="${photo}" alt="Profile photo">` : escapeHTML(n.trim().charAt(0).toUpperCase() || "U");
+            }
+        }
+
+        function profilePhotoKey() { return `moneytrack_profile_photo_${currentUser?.id || "guest"}`; }
+        function setProfilePhoto(dataUrl) {
+            if (dataUrl) localStorage.setItem(profilePhotoKey(), dataUrl);
+            else localStorage.removeItem(profilePhotoKey());
+            updateProfileDisplay();
+            const preview = $("settingsAvatarPreview");
+            if (preview) preview.innerHTML = dataUrl ? `<img src="${dataUrl}" alt="Profile photo">` : escapeHTML(displayName().trim().charAt(0).toUpperCase() || "U");
+        }
+        async function readProfilePhoto(file) {
+            if (!file || !file.type.startsWith("image/")) return notify("Please choose an image file.");
+            if (file.size > 8 * 1024 * 1024) return notify("Choose an image smaller than 8 MB.");
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
+            });
+            const img = new Image();
+            await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = dataUrl; });
+            const canvas = document.createElement("canvas"), max = 320, scale = Math.min(1, max / Math.max(img.width, img.height));
+            canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            const compressed = canvas.toDataURL("image/jpeg", .82);
+            try { setProfilePhoto(compressed); notify("Profile photo updated on this device."); }
+            catch (err) { notify("Could not save photo. Try a smaller image."); }
         }
 
         $("togglePassword").onclick = () => toggleField("password", $("togglePassword"));
@@ -814,6 +1094,8 @@
                     if (r.error) throw r.error;
                 }
                 currentUser = r.data.user;
+                appLanguage = currentUser?.user_metadata?.preferred_language || localStorage.getItem("moneytrack_language") || "en";
+                localStorage.setItem("moneytrack_language", appLanguage);
                 openApplication();
             } catch (err) { notify(err.message || "Authentication failed."); }
             finally {
@@ -888,12 +1170,19 @@
             };
         }
 
-        $("profileButton").onclick = profileModal;
-        $("logout").onclick = async () => {
-            if (!db) return;
-            const { error } = await db.auth.signOut();
-            if (error) notify(error.message);
-        };
+        const profileButton = $("profileButton");
+        if (profileButton) profileButton.addEventListener("click", profileModal);
+
+        async function signOutUser() {
+            if (!db) return notify("Supabase connection is not ready.");
+            try {
+                const { error } = await db.auth.signOut();
+                if (error) throw error;
+            } catch (err) {
+                console.error("Sign out failed:", err);
+                notify(err.message || "Unable to sign out.");
+            }
+        }
 
         function openApplication() {
             if (!currentUser || recoveryMode) return;
@@ -1060,7 +1349,7 @@
                 const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
                 const income = savings.filter(x => x.type === "deposit" && String(x.transaction_date).startsWith(k)).reduce((t, x) => t + Number(x.amount), 0);
                 const expenses = savings.filter(x => x.type === "withdrawal" && String(x.transaction_date).startsWith(k)).reduce((t, x) => t + Number(x.amount), 0) + payments.filter(x => isPaymentPaid(x) && String(x.payment_date || "").startsWith(k)).reduce((t, x) => t + paymentPrincipal(x), 0) + paymentGroups.filter(x => String(x.payment_date || "").startsWith(k)).reduce((t, x) => t + Number(x.late_fee_amount || 0) + Number(x.extra_principal_amount || 0), 0);
-                a.push({ label: d.toLocaleDateString("en-IN", { month: "short" }), income, expenses });
+                a.push({ label: d.toLocaleDateString("en-IN", { month: "short", year: "numeric" }), income, expenses });
             }
             return a;
         }
@@ -2033,19 +2322,11 @@ ${paymentGroups.length ? `<div class="panel"><h3>Original Payment Transactions</
                 type: x.type, account: normalizeAccount(x.account_name),
                 desc: x.description || "-", amount: x.amount
             }));
-            // Show each standalone EMI payment once, and each shared source
-            // transaction once (not once for every EMI linked to that UTR).
-            const paymentsRows = [
-                ...payments.filter(x => isPaymentPaid(x) && !x.payment_group_id).map(x => ({
-                    id: x.id, table: "payment", date: x.payment_date,
-                    type: "EMI Payment", desc: x.note || (x.installment_number ? "EMI " + x.installment_number : "-"), amount: paymentPrincipal(x)
-                })),
-                ...paymentGroups.map(g => ({
-                    id: g.id, table: "paymentGroup", date: g.payment_date,
-                    type: "Original Loan Payment", desc: [g.utr ? "UTR: " + g.utr : "", g.note || ""].filter(Boolean).join(" | ") || "Allocated across linked EMI records",
-                    amount: Number(g.original_amount || 0)
-                }))
-            ];
+            const paymentsRows = payments.map(x => ({
+                id: x.id, table: "payment", date: x.payment_date,
+                type: "EMI Payment", desc: x.note || (x.installment_number ? "Installment " + x.installment_number : "-"), amount: x.amount,
+                installment: x.installment_number
+            }));
 
             // Account names such as "BOB - Account 2" are grouped under BOB,
             // while each numbered account remains a separate transaction section.
@@ -2072,7 +2353,10 @@ ${paymentGroups.length ? `<div class="panel"><h3>Original Payment Transactions</
 <td>${escapeHTML(x.type)}</td>
 <td>${escapeHTML(x.desc || "-")}</td>
 <td>${money(x.amount)}</td>
-<td>${x.table === "paymentGroup" ? '<span class="muted">See EMI allocation</span>' : `<div class="actions"><button class="secondary" onclick="${x.table === "savings" ? "editSavings" : "editPayment"}('${escapeHTML(x.id)}')">Edit</button><button class="danger" onclick="${x.table === "savings" ? "deleteSavings" : "deletePayment"}('${escapeHTML(x.id)}')">Delete</button></div>`}</td>
+<td><div class="actions">
+<button class="secondary" onclick="${x.table === "savings" ? "editSavings" : "editPayment"}('${escapeHTML(x.id)}')">Edit</button>
+<button class="danger" onclick="${x.table === "savings" ? "deleteSavings" : "deletePayment"}('${escapeHTML(x.id)}')">Delete</button>
+</div></td>
 </tr>`).join("") || '<tr><td colspan="5" class="empty">No transactions found.</td></tr>';
 
             const bankHTML = [...bankGroups.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([bank, accounts]) => `
@@ -2094,18 +2378,108 @@ ${paymentsRows.length ? `<div class="panel" style="margin-top:14px"><div class="
 </div>`;
         }
 
+        function settingsPage() {
+            const selected = appLanguage;
+            const photo = localStorage.getItem(profilePhotoKey());
+            const avatarMarkup = photo ? `<img src="${photo}" alt="Profile photo">` : escapeHTML(displayName().trim().charAt(0).toUpperCase() || "U");
+            return `
+<div class="settings-layout">
+  <section class="panel settings-profile-card">
+    <div class="settings-section-heading"><div><span class="settings-eyebrow">YOUR ACCOUNT</span><h3>Profile</h3><p class="muted">Manage your personal details and profile photo.</p></div><span class="settings-heading-icon">👤</span></div>
+    <div class="settings-profile-summary"><div class="settings-avatar" id="settingsAvatarPreview">${avatarMarkup}</div><div class="settings-profile-copy"><strong>${escapeHTML(displayName())}</strong><span>${escapeHTML(currentUser?.email || "")}</span><small>MoneyTrack account</small></div></div>
+    <div class="settings-photo-actions"><label class="primary upload-photo-label" for="profilePhotoInput">Change photo</label><input id="profilePhotoInput" type="file" accept="image/*" hidden><button class="secondary" type="button" id="removeProfilePhoto" ${photo ? "" : "disabled"}>Remove photo</button></div>
+    <div class="settings-divider"></div>
+    <form id="changeUsernameForm"><div class="field"><label for="settingsUsername">Username / Full name</label><input id="settingsUsername" name="username" type="text" maxlength="60" autocomplete="nickname" value="${escapeHTML(displayName())}" placeholder="Enter your username" required></div><button class="primary" type="submit">Save profile</button></form>
+  </section>
+  <section class="panel">
+    <div class="settings-section-heading"><div><span class="settings-eyebrow">PREFERENCES</span><h3>App appearance</h3><p class="muted">Choose the language used across MoneyTrack.</p></div><span class="settings-heading-icon">⚙</span></div>
+    <form id="languageSettingsForm"><div class="field"><label for="languageSelect">Language</label><select id="languageSelect" name="language"><option value="en" ${selected === "en" ? "selected" : ""}>English</option><option value="hi" ${selected === "hi" ? "selected" : ""}>Hindi (हिंदी)</option><option value="hinglish" ${selected === "hinglish" ? "selected" : ""}>Hinglish</option></select></div><button class="primary" type="submit">Save preferences</button></form>
+  </section>
+  <section class="panel">
+    <div class="settings-section-heading"><div><span class="settings-eyebrow">SECURITY & SIGN-IN</span><h3>Email address</h3><p class="muted">Your registered email is used to sign in.</p></div><span class="settings-heading-icon">✉</span></div>
+    <div class="field"><label>Current email</label><input value="${escapeHTML(currentUser?.email || "")}" disabled></div>
+    <form id="changeEmailForm"><div class="field"><label for="newAccountEmail">New email address</label><input id="newAccountEmail" name="new_email" type="email" autocomplete="email" placeholder="Enter your new email address" required></div><p class="settings-note">A confirmation link will be sent by Supabase. Your email changes after confirmation.</p><button class="primary" type="submit">Update email</button></form>
+    <div class="settings-divider"></div>
+    <h3 class="settings-subheading">Change password</h3><p class="muted">Set a new password for your MoneyTrack account.</p>
+    <form id="changePasswordForm"><div class="field"><label for="settingsNewPassword">New password</label><input id="settingsNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required></div><div class="field"><label for="settingsConfirmPassword">Confirm new password</label><input id="settingsConfirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter new password" required></div><button class="primary" type="submit">Update password</button></form>
+  </section>
+  <section class="panel settings-session-panel"><div><span class="settings-eyebrow">SESSION</span><h3>Sign out</h3><p class="muted">Sign out of your MoneyTrack account on this device.</p></div><button class="danger" type="button" id="settingsLogout">Logout</button></section>
+</div>`;
+        }
+
+        function bindSettingsPage() {
+            const photoInput = $("profilePhotoInput");
+            if (photoInput) photoInput.onchange = async e => { await readProfilePhoto(e.target.files?.[0]); e.target.value = ""; };
+            const removePhoto = $("removeProfilePhoto");
+            if (removePhoto) removePhoto.onclick = () => { setProfilePhoto(null); removePhoto.disabled = true; notify("Profile photo removed."); };
+            const passwordForm = $("changePasswordForm");
+            if (passwordForm) passwordForm.onsubmit = async e => {
+                e.preventDefault();
+                const password = $("settingsNewPassword").value, confirm = $("settingsConfirmPassword").value;
+                if (password.length < 8) return notify("Password must contain at least 8 characters.");
+                if (password !== confirm) return notify("Passwords do not match.");
+                const button = passwordForm.querySelector("button[type=submit]"); button.disabled = true; button.textContent = "Please wait...";
+                try { const { error } = await db.auth.updateUser({ password }); if (error) throw error; passwordForm.reset(); notify("Password updated successfully."); }
+                catch (err) { notify(err.message || "Unable to update password."); }
+                finally { button.disabled = false; button.textContent = "Update password"; applyLanguage(); }
+            };
+            const logoutButton = $("settingsLogout");
+            if (logoutButton) logoutButton.onclick = signOutUser;
+            const usernameForm = $("changeUsernameForm");
+            if (usernameForm) usernameForm.onsubmit = async e => {
+                e.preventDefault();
+                const input = $("settingsUsername"), username = input.value.trim();
+                if (!username) return notify("Please enter a username.");
+                const button = usernameForm.querySelector("button[type=submit]");
+                button.disabled = true; button.textContent = "Please wait...";
+                try {
+                    const { data, error } = await db.auth.updateUser({ data: { full_name: username } });
+                    if (error) throw error;
+                    if (data?.user) currentUser = data.user;
+                    updateProfileDisplay();
+                    notify("Profile updated.");
+                } catch (err) { notify(err.message || "Unable to update username."); }
+                finally { button.disabled = false; button.textContent = "Update Username"; applyLanguage(); }
+            };
+            const languageForm = $("languageSettingsForm");
+            if (languageForm) languageForm.onsubmit = async e => {
+                e.preventDefault();
+                await changeAppLanguage($("languageSelect").value);
+            };
+            const emailForm = $("changeEmailForm");
+            if (emailForm) emailForm.onsubmit = async e => {
+                e.preventDefault();
+                const input = $("newAccountEmail"), newEmail = input.value.trim().toLowerCase();
+                if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return notify("Please enter a valid new email address.");
+                if (newEmail === String(currentUser?.email || "").toLowerCase()) return notify("Please enter a different email address.");
+                const button = emailForm.querySelector("button[type=submit]");
+                button.disabled = true; button.textContent = "Please wait...";
+                try {
+                    const { data, error } = await db.auth.updateUser({ email: newEmail });
+                    if (error) throw error;
+                    if (data?.user) currentUser = data.user;
+                    input.value = "";
+                    notify("Email update request sent. Check your inbox for confirmation.");
+                } catch (err) { notify(err.message || "Unable to update email."); }
+                finally { button.disabled = false; button.textContent = "Update Email"; applyLanguage(); }
+            };
+        }
+
         function render() {
             const pages = {
                 dashboard: ["Overview", dashboard],
                 savings: ["Savings", savingsPage],
                 loans: ["My Loans", loansPage],
                 payments: ["EMI Payments", paymentsPage],
-                transactions: ["Transactions", transactionsPage]
+                transactions: ["Transactions", transactionsPage],
+                settings: ["Settings", settingsPage]
             };
 
             const p = pages[currentPage] || pages.dashboard;
             $("pageTitle").textContent = p[0];
             $("content").innerHTML = p[1]();
+            if (currentPage === "settings") bindSettingsPage();
+            applyLanguage();
         }
 
         function openModal(title, html) {
@@ -2122,6 +2496,7 @@ ${html}
             // Pressing Enter in a regular form field submits the active form.
             // Keep Enter's normal behavior for textareas, selects, file inputs and buttons.
             const modalRoot = $("modalRoot");
+            applyLanguage();
             modalRoot.onkeydown = event => {
                 if (event.key !== "Enter" || event.isComposing) return;
                 const target = event.target;
@@ -2244,13 +2619,24 @@ ${html}
 
         async function init() {
             try {
-                db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                if (!window.supabase || typeof window.supabase.createClient !== "function") {
+                    throw new Error("Supabase JS library did not load. Check your internet connection and the Supabase CDN script.");
+                }
+                db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+                    auth: {
+                        persistSession: true,
+                        autoRefreshToken: true,
+                        detectSessionInUrl: true
+                    }
+                });
 
                 const { data, error } = await db.auth.getSession();
                 if (error) throw error;
 
                 if (data.session) {
                     currentUser = data.session.user;
+                    appLanguage = currentUser?.user_metadata?.preferred_language || localStorage.getItem("moneytrack_language") || "en";
+                    localStorage.setItem("moneytrack_language", appLanguage);
                     openApplication();
                 }
 
@@ -2267,6 +2653,8 @@ ${html}
                     if (session) {
                         if (!recoveryMode && (!currentUser || currentUser.id !== session.user.id)) {
                             currentUser = session.user;
+                            appLanguage = currentUser?.user_metadata?.preferred_language || localStorage.getItem("moneytrack_language") || "en";
+                            localStorage.setItem("moneytrack_language", appLanguage);
                             openApplication();
                         }
                     } else {
